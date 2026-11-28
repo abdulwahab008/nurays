@@ -139,6 +139,7 @@ export interface PublicKitchen {
   totalReviews?: number | null;
   verificationStatus?: string | null;
   isVerified?: boolean | null;
+  businessType?: string | null;
   community?: { name?: string | null; city?: string | null } | null;
 }
 
@@ -149,11 +150,12 @@ export function kitchenMetadata(kitchen: PublicKitchen, path: string, base: stri
   const area = text(kitchen.community?.name);
   const city = text(kitchen.community?.city);
   const where = area || city;
+  const restaurant = kitchen.businessType === 'restaurant';
   const reviews = Number(kitchen.totalReviews ?? 0);
   const rating = Number(kitchen.ratingAverage ?? 0);
   const rated = reviews > 0 && Number.isFinite(rating) && rating > 0 ? `★ ${rating.toFixed(1)} (${reviews} ${reviews === 1 ? 'review' : 'reviews'})` : '';
   const description = [
-    clip(kitchen.description, 130) || `Home-cooked food from ${name}`,
+    clip(kitchen.description, 130) || (restaurant ? `Food from ${name}` : `Home-cooked food from ${name}`),
     where ? `${where}${city && area && city !== area ? `, ${city}` : ''}` : '',
     rated,
   ]
@@ -161,7 +163,7 @@ export function kitchenMetadata(kitchen: PublicKitchen, path: string, base: stri
     .join(' · ');
   const verified = kitchen.verificationStatus ? kitchen.verificationStatus === 'approved' : kitchen.isVerified !== false;
   return card({
-    title: `${name} | home kitchen${where ? ` in ${where}` : ''} on ${SITE_NAME}`,
+    title: `${name} | ${restaurant ? 'restaurant' : 'home kitchen'}${where ? ` in ${where}` : ''} on ${SITE_NAME}`,
     description,
     image: firstImage(kitchen.coverImageUrl),
     imageAlt: name,
