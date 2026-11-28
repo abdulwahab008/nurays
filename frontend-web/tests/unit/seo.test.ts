@@ -159,6 +159,12 @@ test('a kitchen is described by its name, area, rating and cover', () => {
   assert.deepEqual((m.openGraph as { images: unknown }).images, [{ url: 'https://cdn.example/cover.webp', alt: 'Askari 11 Dum Biryani & Pulao' }]);
 });
 
+test('a restaurant is called a restaurant, not a home kitchen', () => {
+  const m = kitchenMetadata({ ...kitchen, businessType: 'restaurant', description: null }, '/kitchens/k1', SITE);
+  assert.equal(m.title, 'Askari 11 Dum Biryani & Pulao | restaurant in Askari 11 on Nuray');
+  assert.match(String(m.description), /^Food from Askari 11 Dum Biryani & Pulao/);
+});
+
 test('without a site address a kitchen is not offered to search engines either', () => {
   assert.deepEqual(kitchenMetadata(kitchen, '/k', null).robots, { index: false, follow: true });
   assert.equal(kitchenMetadata(kitchen, '/k', null).alternates, undefined);
