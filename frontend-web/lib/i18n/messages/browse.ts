@@ -8,6 +8,7 @@ export const browseMessages = defineMessages({
   en: {
     // Dish types (the API's productType)
     'type.all': 'All items',
+    'category.all': 'All',
     'type.fresh': 'Fresh cook',
     'type.frozen': 'Frozen',
     'type.ready_to_eat': 'Ready to eat',
@@ -68,6 +69,7 @@ export const browseMessages = defineMessages({
     sectionRestaurants: 'Restaurants',
     sectionDishes: 'Dishes',
     filterTypeLabel: 'Type',
+    filterCategoryLabel: 'Category',
     filterOnlyLabel: 'Show only',
     openNow: 'Open now',
     freeDeliveryChip: 'Free delivery',
@@ -253,6 +255,7 @@ export const browseMessages = defineMessages({
   },
   ur: {
     'type.all': 'تمام آئٹمز',
+    'category.all': 'سب',
     'type.fresh': 'تازہ پکا',
     'type.frozen': 'فروزن',
     'type.ready_to_eat': 'کھانے کے لیے تیار',
@@ -305,6 +308,7 @@ export const browseMessages = defineMessages({
     sectionRestaurants: 'ریسٹورنٹس',
     sectionDishes: 'ڈشز',
     filterTypeLabel: 'قسم',
+    filterCategoryLabel: 'زمرہ',
     filterOnlyLabel: 'صرف یہ دکھائیں',
     openNow: 'ابھی کھلے',
     freeDeliveryChip: 'مفت ڈیلیوری',
