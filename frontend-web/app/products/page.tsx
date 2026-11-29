@@ -45,7 +45,7 @@ import {
   Plus,
   Check,
 } from 'lucide-react';
-import { useT } from '@/lib/i18n';
+import { useLocale, useT } from '@/lib/i18n';
 import { commonMessages } from '@/lib/i18n/messages/common';
 import { browseMessages, productTypeKey, type BrowseT } from '@/lib/i18n/messages/browse';
 import { useShallow } from 'zustand/react/shallow';
@@ -64,10 +64,9 @@ interface CatalogPromotion {
 interface Category {
   id: string;
   name: string;
-  nameUrdu?: string;
-  iconUrl?: string;
+  nameUrdu?: string | null;
+  productType?: string | null;
   slug: string;
-  children?: Category[];
 }
 
 const productTypeOptions = [
@@ -112,6 +111,7 @@ function ProductsContent() {
   const { showToast } = useToast();
   const t = useT(browseMessages);
   const tc = useT(commonMessages);
+  const { locale } = useLocale();
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
@@ -138,7 +138,6 @@ function ProductsContent() {
   const [fastDeliveryOnly, setFastDeliveryOnly] = useState(false);
   const [customerLocation, setCustomerLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [promotionsByProductId, setPromotionsByProductId] = useState<Record<string, CatalogPromotion[]>>({});
 
   // Community store & Single-Seller Cart / Favorites state
@@ -209,15 +208,12 @@ function ProductsContent() {
   useEffect(() => {
     const loadCategories = async () => {
       try {
-        setCategoriesLoading(true);
         const response = await apiClient.get('/categories');
         if (response.data.success) {
           setCategories(response.data.data || []);
         }
       } catch (err) {
         console.error('Failed to load categories:', err);
-      } finally {
-        setCategoriesLoading(false);
       }
     };
     loadCategories();
@@ -475,10 +471,13 @@ function ProductsContent() {
     return p.community?.name || null;
   };
 
+  const visibleCategories = selectedProductType === 'all' ? categories : categories.filter((c) => c.productType === selectedProductType);
+
   const isAnyFilterActive = Boolean(
     searchInput.trim() ||
     searchQuery ||
     selectedProductType !== 'all' ||
+    selectedCategory !== 'all' ||
     openNow ||
     deliveryAvailable ||
     freeDelivery ||
@@ -567,6 +566,8 @@ function ProductsContent() {
                       aria-checked={isSelected}
                       onClick={() => {
                         setSelectedProductType(type.value);
+                        // A category of another type would leave the list empty.
+                        if (type.value !== 'all' && categories.find((c) => c.id === selectedCategory)?.productType !== type.value) setSelectedCategory('all');
                         setPage(1);
                       }}
                       className={`px-3 sm:px-4 rounded-[9px] text-sm whitespace-nowrap transition-colors cursor-pointer ${
@@ -580,6 +581,34 @@ function ProductsContent() {
               </div>
             </div>
           </div>
+
+          {visibleCategories.length > 0 && (
+            <div className="min-w-0">
+              <p id="filter-category-label" className="mb-1.5 text-xs font-medium text-muted">{t('filterCategoryLabel')}</p>
+              <div role="radiogroup" aria-labelledby="filter-category-label" className="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+                {[{ id: 'all', label: t('category.all') }, ...visibleCategories.map((c) => ({ id: c.id, label: locale === 'ur' && c.nameUrdu ? c.nameUrdu : c.name }))].map(({ id, label }) => {
+                  const isSelected = selectedCategory === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        setSelectedCategory(id);
+                        setPage(1);
+                      }}
+                      className={`h-12 inline-flex items-center px-3.5 rounded-full border text-sm whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isSelected ? 'bg-brand-soft text-brand-soft-ink border-brand font-semibold' : 'bg-surface text-ink border-line hover:bg-raised font-medium'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="min-w-0">
             <p id="filter-only-label" className="mb-1.5 text-xs font-medium text-muted">{t('filterOnlyLabel')}</p>
