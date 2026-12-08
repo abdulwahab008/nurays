@@ -166,6 +166,12 @@ async function main() {
   const fiveProds = await Promise.all([1, 2, 3, 4, 5].map(() => mkProduct(seller.id, 20, 100)));
   const pr5 = await Promise.all(fiveProds.map((fp) => order(onePerson.id, [{ productId: fp.id, quantity: 1 }], { promotionCode: 'PERUSER1' }).then((r: any) => Number(r.order.discountAmount), (e: any) => e.code)));
   ok('a one-per-person code cannot be used twice by racing checkouts', pr5.filter((x) => x === 10).length === 1 && (await prisma.promotionUsage.count({ where: { promotionId: perUser.id, userId: onePerson.id } })) === 1, `${pr5}`);
+  const dealSeller = await mkSeller();
+  const dealPromo = await prisma.promotion.create({ data: { sellerId: dealSeller.id, code: 'DEALONE' + uniq(), name: 'half, once each', discountType: 'percentage', discountValue: 50, validFrom: new Date(Date.now() - 1e6), validUntil: new Date(Date.now() + 1e9), usageLimitPerUser: 1 } as any });
+  const dealBuyer = await mkUser();
+  const dealProds = await Promise.all([1, 2, 3, 4, 5].map(() => mkProduct(dealSeller.id, 20, 2000)));
+  const dealRuns = await Promise.all(dealProds.map((dp) => order(dealBuyer.id, [{ productId: dp.id, quantity: 1 }]).then((r: any) => Number(r.order.subtotal), (e: any) => e.code)));
+  ok('a once-per-customer kitchen deal goes to only one of five racing checkouts', dealRuns.filter((x) => x === 1000).length === 1 && (await prisma.promotionUsage.count({ where: { promotionId: dealPromo.id, userId: dealBuyer.id } })) === 1, `${dealRuns}`);
 
   // ---- 11. manual payment guards ----
   const sellerRow = await prisma.seller.findUnique({ where: { id: seller.id } });
@@ -863,7 +869,8 @@ async function main() {
 
   // ---- 19. order / ticket numbers ----
   const nc = await mkUser();
-  const np = await mkProduct(seller.id, 500, 10);
+  // A kitchen with no deal: this checks order numbers, not a deal's once-per-customer limit.
+  const np = await mkProduct((await mkSeller()).id, 500, 10);
   const burst = await Promise.all(Array.from({ length: 25 }, () => order(nc.id, [{ productId: np.id, quantity: 1 }]).then((r: any) => r.order.orderNumber, (e: any) => 'ERR:' + (e.code || e.message))));
   ok('25 simultaneous orders all succeed with distinct 6-digit numbers', burst.every((b) => /^FN\d{8}\d{6}$/.test(b)) && new Set(burst).size === 25, burst.filter((b) => b.startsWith('ERR')).join(','));
 
