@@ -36,5 +36,10 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.1"
+    }
   }
 }
