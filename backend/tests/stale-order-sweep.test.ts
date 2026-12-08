@@ -9,6 +9,8 @@ const db: { order?: { findMany: jest.Mock } } = {};
 jest.mock('../src/config/database', () => ({ __esModule: true, default: db }));
 jest.mock('../src/services/admin-order.service', () => ({ __esModule: true, default: { cancelOrder: jest.fn() } }));
 jest.mock('../src/services/notify.service', () => ({ notify: jest.fn() }));
+// Safepay is asked before an unpaid checkout is cancelled; here it never took the money (the asking is in verify-money-flows).
+jest.mock('../src/services/online-payment.service', () => ({ orderAttemptsUnpaid: jest.fn(async () => true) }));
 
 import adminOrderService from '../src/services/admin-order.service';
 import { sweepStaleOrders } from '../src/services/order-maintenance.service';

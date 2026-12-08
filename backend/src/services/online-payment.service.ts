@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
-import { createSafepayCheckout, safepayGateway } from '../gateways/safepay.gateway';
+import { createSafepayCheckout, fetchSafepayPayment, safepayGateway } from '../gateways/safepay.gateway';
 import { issueRefund } from './refund.service';
 import { creditWallet } from './wallet.service';
 import realtimeOrderService from './realtime-order.service';
@@ -19,7 +19,8 @@ import { notificationText } from '../utils/notificationText';
  * Every checkout session (Safepay "tracker") is recorded in payment_attempts with what it pays
  * for and its amount, which Safepay fixes when the session starts. A session is settled
  * exactly once, by whichever confirmation arrives first: the customer's signed return from
- * Safepay or a verified webhook. Since the session's amount and purpose come from our own
+ * Safepay, a verified webhook, or (when neither came) Safepay's own record, asked before the
+ * session is closed or its order cancelled as unpaid (reconcileAttempt). Since the session's amount and purpose come from our own
  * record, a confirmation can never be applied to a different order or amount.
  */
 
@@ -116,7 +117,7 @@ export interface SettleResult {
  *  - order already paid another way: this second payment is credited to the wallet.
  *  - wallet top-up: the wallet is credited.
  */
-export async function settleAttempt(tracker: string, via: 'return' | 'webhook', reference?: string | null): Promise<SettleResult> {
+export async function settleAttempt(tracker: string, via: 'return' | 'webhook' | 'lookup', reference?: string | null): Promise<SettleResult> {
   // For the event log line only: the attempt id stands in for the gateway's tracker.
   let settledAttempt = undefined as { id: string; amount: number } | undefined;
   const result = await prisma.$transaction(async (tx) => {
@@ -340,13 +341,60 @@ export function successfulTrackerFromWebhook(rawBody: unknown): string | null {
   return tracker && (successType || successState) ? String(tracker) : null;
 }
 
-/** Close sessions nobody completed; returns how many were closed. */
+/**
+ * Tracker states that mean the money was taken. TRACKER_ENDED is the state in Safepay's documented payment.succeeded
+ * example; TRACKER_PAID is what the webhook check has always accepted. Neither is proven against a real sandbox payment
+ * yet (audit R1-02): confirm before taking real payments.
+ */
+const PAID_TRACKER_STATES = ['TRACKER_ENDED', 'TRACKER_PAID'];
+
+export type ReconcileOutcome = 'paid' | 'unpaid' | 'unknown';
+
+/**
+ * A session nobody confirmed (the customer never came back and the webhook was lost): ask Safepay where it stands, and
+ * settle it if the money was taken, so a lost confirmation never loses a customer's payment. 'unknown' when Safepay
+ * cannot be asked: the caller keeps the session and its order as they are and asks again next time.
+ */
+export async function reconcileAttempt(tracker: string): Promise<ReconcileOutcome> {
+  if (!safepayGateway.isConfigured()) {
+    logger.warn({ tracker }, 'An unconfirmed online payment cannot be checked: Safepay is not configured');
+    return 'unknown';
+  }
+  let state: string;
+  try {
+    ({ state } = await fetchSafepayPayment(tracker));
+  } catch (err) {
+    logger.warn({ err, tracker }, 'Safepay could not be asked about an unconfirmed payment; asking again next time');
+    return 'unknown';
+  }
+  if (!PAID_TRACKER_STATES.includes(state)) return 'unpaid';
+  await settleAttempt(tracker, 'lookup');
+  return 'paid';
+}
+
+/** Before an online order is cancelled as unpaid: true when Safepay says none of its open sessions took money. */
+export async function orderAttemptsUnpaid(orderId: string): Promise<boolean> {
+  const open = await prisma.paymentAttempt.findMany({ where: { orderId, status: 'pending' }, select: { tracker: true } });
+  let unpaid = true;
+  for (const a of open) if ((await reconcileAttempt(a.tracker)) !== 'unpaid') unpaid = false;
+  return unpaid;
+}
+
+/** Close sessions nobody completed, once Safepay confirms no money was taken; returns how many were closed. */
 export async function expireAbandonedAttempts(now = new Date()): Promise<number> {
-  const { count } = await prisma.paymentAttempt.updateMany({
+  // ponytail: 200 per run, oldest first; sessions Safepay can't answer for stay at the front until it can.
+  const stale = await prisma.paymentAttempt.findMany({
     where: { status: 'pending', createdAt: { lt: new Date(now.getTime() - ATTEMPT_TTL_MS) } },
-    data: { status: 'expired' },
+    select: { id: true, tracker: true },
+    orderBy: { createdAt: 'asc' },
+    take: 200,
   });
-  return count;
+  let closed = 0;
+  for (const a of stale) {
+    if ((await reconcileAttempt(a.tracker)) !== 'unpaid') continue;
+    closed += (await prisma.paymentAttempt.updateMany({ where: { id: a.id, status: 'pending' }, data: { status: 'expired' } })).count;
+  }
+  return closed;
 }
 
 /** Where an order's online payment stands, for the customer's pages. */

@@ -268,14 +268,14 @@ Code: `backend/src/services/order-maintenance.service.ts` (`sweepStaleOrders`), 
 | Rule | Default | Env |
 |---|---|---|
 | Kitchen has not accepted a `pending` order | Cancelled after 30 minutes | `ORDER_ACCEPT_TIMEOUT_MINUTES` |
-| Non-cash order whose payment is `pending` or `failed`, order still pending, confirmed or preparing | Cancelled after 60 minutes | `ORDER_PAYMENT_TIMEOUT_MINUTES` |
+| Non-cash order whose payment is `pending` or `failed`, order still pending, confirmed or preparing | Cancelled after 60 minutes. For an online checkout Safepay is asked first: a payment it reports taken settles the order instead, and while it cannot be asked the order waits for the next pass | `ORDER_PAYMENT_TIMEOUT_MINUTES` |
 | Customer reported a transfer (`payment_submitted`) and the kitchen has not confirmed or disputed it | All active admins are alerted once (push, email) after 6 hours | `PAYMENT_CONFIRM_ESCALATE_HOURS` |
 
 Each pass handles at most 200 orders per cancel rule and 100 escalations. An order cancelled by the sweep records "cancelled automatically".
 
 Other timers:
 
-- Online (Safepay) payment attempts still pending after 2 hours are closed as expired (`online-payment.service.ts`, every 15 minutes).
+- Online (Safepay) payment attempts still pending after 2 hours are closed as expired (`online-payment.service.ts`, every 15 minutes), once Safepay says no money was taken; one it reports paid is settled (a top-up credits the wallet), marked "lookup". The states read as paid are `TRACKER_ENDED` and `TRACKER_PAID`, still to be confirmed with a real sandbox payment.
 - Expired one-time codes and reset tokens are deleted after 1 day (`purgeExpiredSecrets`, every 6 hours).
 - Other scheduled jobs: stock alerts every 6 hours, hub batch expiry every hour, ranking scores every 15 minutes (see `backend/src/index.ts`).
 

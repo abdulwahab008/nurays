@@ -7,6 +7,7 @@ import { notificationText } from '../utils/notificationText';
 import { ONLINE_GATEWAY_METHODS, SELLER_DIRECT_METHODS } from '../utils/paymentCustody';
 import { pktDate } from '../utils/payoutWeek';
 import { startsLater } from '../utils/preOrder';
+import { orderAttemptsUnpaid } from './online-payment.service';
 
 /**
  * Orders that nobody is moving forward release their stock and the customer's money.
@@ -16,7 +17,8 @@ import { startsLater } from '../utils/preOrder';
  *    payment refunded. An order booked for a delivery window is not timed before the
  *    kitchen starts on it (utils/preOrder.ts).
  *  - Paid online but the payment never completed within ORDER_PAYMENT_TIMEOUT_MINUTES
- *    (default 60) of placement: cancelled. A transfer to the kitchen can only be sent
+ *    (default 60) of placement: cancelled, once Safepay confirms it took no money (an order
+ *    Safepay reports paid is settled instead; one it can't answer for waits for the next sweep). A transfer to the kitchen can only be sent
  *    once the kitchen has accepted (the customer sees its account then), so its hour
  *    starts at acceptance.
  *  - A transfer the customer reported but the kitchen hasn't confirmed (or disputed)
@@ -78,7 +80,11 @@ export async function sweepStaleOrders(now: Date = new Date()) {
     select: { id: true },
     take: 200,
   });
-  for (const o of unpaid) await cancel(o.id, "The payment wasn't completed in time.", 'cancelledUnpaid');
+  for (const o of unpaid) {
+    // The payment's confirmation may have been lost: Safepay is asked first, and a payment it reports settles the order.
+    if (!(await orderAttemptsUnpaid(o.id))) continue;
+    await cancel(o.id, "The payment wasn't completed in time.", 'cancelledUnpaid');
+  }
 
   // The kitchen's time to accept starts when it could first accept: at placement, or for an online
   // checkout once it is paid (the kitchen is told "accept within 30 minutes" at that moment). An online
