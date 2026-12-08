@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { calendarDay } from './primitives';
 
 /** A number from a query string. Anything that is not a finite number is left out: Infinity and NaN reach the database as an error. */
+const DISTANCE_STEPS_KM = [1, 2, 3, 5, 10, 15, 20, 30, 50];
+
 const finiteNumber = (val?: string) => {
   if (!val) return undefined;
   const n = parseFloat(val);
@@ -37,7 +39,8 @@ export const getProductsQuerySchema = z.object({
   fastDelivery: z.string().optional().transform((val) => val === 'true'),
   customerLat: z.string().optional().transform(finiteNumber),
   customerLng: z.string().optional().transform(finiteNumber),
-  maxDistanceKm: z.string().optional().transform(finiteNumber),
+  // Set steps only: a free-form radius would let a stranger home in on a kitchen by halving it (audit R2-03).
+  maxDistanceKm: z.string().optional().transform((val) => { const km = finiteNumber(val); return km == null ? undefined : DISTANCE_STEPS_KM.find((s) => s >= km); }),
   communityId: z.string().optional(),
 });
 

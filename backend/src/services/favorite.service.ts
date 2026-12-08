@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { computeSellerAvailability } from './availability.service';
-import { haversineKm } from '../utils/deliveryFee';
+import { blurredPin, haversineKm } from '../utils/deliveryFee';
 import { IN_LIVE_AREA } from '../utils/liveArea';
 
 /**
@@ -55,17 +55,10 @@ export class FavoriteService {
       const s = fav.seller;
       const availability = computeSellerAvailability(s);
 
+      const pin = blurredPin(s);
       let distanceKm: number | null = null;
-      if (
-        customerLat != null &&
-        customerLng != null &&
-        s.latitude != null &&
-        s.longitude != null
-      ) {
-        distanceKm =
-          Math.round(
-            haversineKm(customerLat, customerLng, Number(s.latitude), Number(s.longitude)) * 10
-          ) / 10;
+      if (customerLat != null && customerLng != null && pin.latitude != null && pin.longitude != null) {
+        distanceKm = Math.round(haversineKm(customerLat, customerLng, pin.latitude, pin.longitude) * 10) / 10;
       }
 
       return {

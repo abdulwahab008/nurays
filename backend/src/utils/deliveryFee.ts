@@ -22,6 +22,18 @@ export function haversineKm(
   return R * c;
 }
 
+/** Public searches measure from the centre of a kitchen's grid cell (about 550 x 470 m in Lahore), not its pin. */
+export const PIN_GRID_DEG = 0.005;
+
+/**
+ * A kitchen as distance searches anyone can run see it: pinned at the centre of its grid cell. Distances, fees and
+ * yes/no radius answers from points a stranger picks then trace that centre, not the cook's home (audit R2-03).
+ */
+export function blurredPin<T extends { latitude?: unknown; longitude?: unknown }>(seller: T): Omit<T, 'latitude' | 'longitude'> & { latitude: number | null; longitude: number | null } {
+  const snap = (v: unknown) => (v == null ? null : (Math.floor(Number(v) / PIN_GRID_DEG) + 0.5) * PIN_GRID_DEG);
+  return { ...seller, latitude: snap(seller.latitude), longitude: snap(seller.longitude) };
+}
+
 export interface AddressForDelivery {
   area?: string | null;
   city?: string | null;

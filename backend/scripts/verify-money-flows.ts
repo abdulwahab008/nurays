@@ -22,7 +22,9 @@ import authService from '../src/services/auth.service';
 import otpService from '../src/services/otp.service';
 import hubService from '../src/services/hub.service';
 import cartService from '../src/services/cart.service';
-import productService from '../src/services/product.service';
+import productService, { computeCustomerFacingSellerInfo } from '../src/services/product.service';
+import { getProductsQuerySchema } from '../src/validators/product.validator';
+import { haversineKm } from '../src/utils/deliveryFee';
 import ledgerService from '../src/services/ledger.service';
 import sellerService from '../src/services/seller.service';
 import { computeSellerBalance } from '../src/services/seller-balance.service';
@@ -175,6 +177,18 @@ async function main() {
 
   const farP = await mkProduct(seller.id, 10, 100);
   ok('an order cannot be booked beyond the booking window, which would hold its stock for ever', (await code(order(cust.id, [{ productId: farP.id, quantity: 10 }], { deliverySlotDate: '2100-12-31' }))) === 'ORDER_TIMING_INVALID' && (await prisma.product.findUnique({ where: { id: farP.id } }))!.stockQuantity === 10);
+
+  // public distances trace the centre of a kitchen's grid cell, never its pin (audit R2-03)
+  const pinA = await mkSeller({ latitude: 31.50005, longitude: 74.35005 });
+  const pinB = await mkSeller({ latitude: 31.50495, longitude: 74.35495 });
+  const cellCentre = { lat: 31.5025, lng: 74.3525 };
+  const probes = [[31.47, 74.33], [31.53, 74.36], [31.49, 74.40]];
+  const publicKm = async (id: string, [lat, lng]: number[]) => (await computeCustomerFacingSellerInfo((await prisma.seller.findUnique({ where: { id } }))!, lat, lng, null)).delivery?.distanceKm;
+  const kmA = await Promise.all(probes.map((pt) => publicKm(pinA.id, pt)));
+  const kmB = await Promise.all(probes.map((pt) => publicKm(pinB.id, pt)));
+  ok('three distance readings point at the cell centre, over 300 m from the kitchen, not at the kitchen', haversineKm(31.50005, 74.35005, cellCentre.lat, cellCentre.lng) > 0.3 && kmA.every((km, i) => km === Math.round(haversineKm(probes[i][0], probes[i][1], cellCentre.lat, cellCentre.lng) * 10) / 10), `${kmA}`);
+  ok('two kitchens at opposite corners of one cell look the same from anywhere', JSON.stringify(kmA) === JSON.stringify(kmB), `${kmA} / ${kmB}`);
+  ok('a free-form distance filter is rounded up to a set step', getProductsQuerySchema.parse({ maxDistanceKm: '1.37' }).maxDistanceKm === 2 && getProductsQuerySchema.parse({ maxDistanceKm: '500' }).maxDistanceKm === undefined);
 
   // ---- 11. manual payment guards ----
   const sellerRow = await prisma.seller.findUnique({ where: { id: seller.id } });
