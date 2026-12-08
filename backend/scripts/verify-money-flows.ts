@@ -1178,6 +1178,12 @@ async function main() {
   ok('an expired reset link is refused', (await authService.resetPassword(expTok, 'Another-Phrase-Entirely-2').then(() => 'OK', (e: any) => e.code)) === 'INVALID_RESET_TOKEN');
   await authService.forgotPassword('nobody-' + uniq() + '@t.test'); // must not throw / reveal anything
   ok('forgot-password answers the same for an unknown email', true);
+  const swUser: any = await reg(`sw${uniq()}@t.test`);
+  const swTok = 'sw' + 'v'.repeat(40) + uniq();
+  await prisma.passwordReset.create({ data: { userId: swUser.user.id, tokenHash: hash(swTok), expiresAt: new Date(Date.now() + 3600e3) } });
+  await userProfileService.updateProfile(swUser.user.id, { email: `someone-else-${uniq()}@t.test`, currentPassword: PW1 });
+  ok('a reset link sent before the e-mail address changed no longer works, and verifies nothing',
+    (await code(authService.resetPassword(swTok, 'Another-Phrase-Entirely-3'))) === 'INVALID_RESET_TOKEN' && !(await prisma.user.findUnique({ where: { id: swUser.user.id } }))!.emailVerified);
 
   // ---- 24b. the password policy and the limits on sensitive actions ----
   const pwEmail = `pw${uniq()}@t.test`;

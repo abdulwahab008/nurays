@@ -40,6 +40,7 @@ function given(user: Record<string, unknown>, taken: Record<string, unknown> | n
     update: jest.fn(async (args: any) => args),
   };
   db.emailVerification = { deleteMany: jest.fn(), create: jest.fn() };
+  db.passwordReset = { deleteMany: jest.fn() };
   db.userProfile = { findUnique: jest.fn(async () => found.profile), update: jest.fn(), create: jest.fn() };
   db.$transaction = jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops));
 }

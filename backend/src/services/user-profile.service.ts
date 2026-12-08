@@ -111,6 +111,8 @@ export class UserProfileService {
           data: { email: newEmail, emailVerified: false },
         }),
         prisma.emailVerification.deleteMany({ where: { userId } }),
+        // A reset link went to the old address, and using one marks the address verified (audit R2-01).
+        prisma.passwordReset.deleteMany({ where: { userId, usedAt: null } }),
         prisma.emailVerification.create({
           data: { userId, email: newEmail, token, expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
         }),
