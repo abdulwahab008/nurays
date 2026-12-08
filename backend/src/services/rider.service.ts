@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import socketManager from '../config/socket';
-import { reopenDeliveryData } from './delivery-lifecycle.service';
+import { dropRouteBonus, reopenDeliveryData } from './delivery-lifecycle.service';
 import { AppError } from '../middleware/errorHandler';
 import realtimeOrderService from './realtime-order.service';
 import ledgerService from './ledger.service';
@@ -764,6 +764,7 @@ export class RiderService {
     if (released.count === 0) {
       throw new AppError('You can only hand a job back before you pick up the food', 409, 'CANNOT_RELEASE');
     }
+    await dropRouteBonus(prisma, rider.id);
     // No longer a party to this order: out of its live room (status and the next rider's position).
     socketManager.removeUserFromOrder(userId, delivery.orderId);
     // Offer it to another rider (never the one who handed it back); the pool hears of it only if nobody takes

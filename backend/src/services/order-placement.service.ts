@@ -409,9 +409,11 @@ export class OrderPlacement {
       deliveryFee = 0;
     } else if (data.deliveryType === 'home_delivery' && deliveryAddress && orderItems.length > 0) {
       const uniqueSellerIds = [...new Set(orderItems.map((i) => i.sellerId))];
+      // Any hub line makes the kitchen's whole part a Nuray delivery from that hub, whatever the order of the lines, as
+      // deliveryProvider below decides (audit R1-04).
       const sellerToHubId = new Map<string, string | null>();
       for (const item of orderItems) {
-        if (!sellerToHubId.has(item.sellerId)) sellerToHubId.set(item.sellerId, item.hubId);
+        if (!sellerToHubId.get(item.sellerId)) sellerToHubId.set(item.sellerId, item.hubId);
       }
       const sellers = await prisma.seller.findMany({
         where: { id: { in: uniqueSellerIds } },

@@ -181,6 +181,8 @@ async function main() {
   ok('nor use a code Nuray pays for, even paying another way', (await code(order(unv.id, [{ productId: unvP.id, quantity: 1 }], { paymentMethod: 'bank', promotionCode: 'PERUSER1' }))) === 'PHONE_VERIFICATION_REQUIRED');
   ok('and applying such a code in the tray says so too', (await code(require('../src/services/promotion.service').default.validatePromotionCode(unv.id, 'PERUSER1', 500))) === 'PHONE_VERIFICATION_REQUIRED');
   ok('it can still pay by transfer without a code', (await code(order(unv.id, [{ productId: unvP.id, quantity: 1 }], { paymentMethod: 'bank' }))) === 'OK');
+  const farP = await mkProduct(seller.id, 10, 100);
+  ok('an order cannot be booked beyond the booking window, which would hold its stock for ever', (await code(order(cust.id, [{ productId: farP.id, quantity: 10 }], { deliverySlotDate: '2100-12-31' }))) === 'ORDER_TIMING_INVALID' && (await prisma.product.findUnique({ where: { id: farP.id } }))!.stockQuantity === 10);
 
   // ---- 11. manual payment guards ----
   const sellerRow = await prisma.seller.findUnique({ where: { id: seller.id } });
@@ -694,6 +696,27 @@ async function main() {
   ok('two cash jobs claimed at once: only the one that fits under the limit is taken', raced.filter((r) => r === 'OK').length === 1 && raced.includes('CASH_LIMIT_REACHED'), raced.join(','));
   await setCashLimit(hoRider.id, null);
 
+  // the route bonus is for two jobs carried together: paid once, dropped when the pair is broken, not doubled by claiming a job back (audit R1-06)
+  const bnUser = await mkUser('rider');
+  await prisma.rider.create({ data: { userId: bnUser.id, city: 'Lahore', verificationStatus: 'approved', status: 'active' } as any });
+  const bnJob = async () => {
+    const o: any = await orderService.createOrder(hoCust.id, { items: [{ productId: hoProd.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: hoAddr.id, paymentMethod: 'cod' } as any);
+    await prisma.order.update({ where: { id: o.id }, data: { orderStatus: 'ready' } });
+    await riderService.ensureDeliveryForOrder(o.id, 0);
+    return prisma.delivery.update({ where: { orderId: o.id }, data: { pickupLatitude: 31.47, pickupLongitude: 74.45, deliveryLatitude: 31.48, deliveryLongitude: 74.46 } });
+  };
+  const bnA = await bnJob();
+  const bnB = await bnJob();
+  const bonusOf = async (id: string) => Number((await prisma.delivery.findUnique({ where: { id } }))!.riderBonus ?? 0);
+  await riderService.claimDelivery(bnUser.id, bnA.id);
+  await riderService.claimDelivery(bnUser.id, bnB.id);
+  const pairBonus = (await bonusOf(bnA.id)) + (await bonusOf(bnB.id));
+  await riderService.releaseDelivery(bnUser.id, bnA.id);
+  const leftAlone = await bonusOf(bnB.id);
+  await riderService.claimDelivery(bnUser.id, bnA.id);
+  const reclaimed = (await bonusOf(bnA.id)) + (await bonusOf(bnB.id));
+  ok('the route bonus is paid once for a pair, dropped when the pair is broken, and not doubled by claiming a job back', pairBonus === 100 && leftAlone === 0 && reclaimed === 100, `pair=${pairBonus} alone=${leftAlone} reclaimed=${reclaimed}`);
+
   // brute force locks the code
   const bfOrder: any = await orderService.createOrder(hoCust.id, { items: [{ productId: hoProd.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: hoAddr.id, paymentMethod: 'cod' } as any);
   const { verifyHandoverCode } = require('../src/services/handover.service');
@@ -948,6 +971,22 @@ async function main() {
   const allocs = await prisma.hubBatchAllocation.findMany({ where: { orderId: ho1.id } });
   ok('the batches an order took from are recorded', allocs.length === 2 && allocs.reduce((a, x) => a + x.quantity, 0) === 7);
 
+  // a kitchen that delivers itself but also has hub stock: one delivery decision for its part of the order, whatever the order of the lines (audit R1-04)
+  const mixS = await mkSeller({ deliveryProvider: 'self', deliveryFeeType: 'fixed', deliveryFeeFixed: 150, latitude: 31.47, longitude: 74.45 });
+  const mixHub = await prisma.hubCenter.create({ data: { name: 'H' + uniq(), code: 'H' + uniq(), city: 'Lahore', area: 'A', address: 'x', latitude: 31.475, longitude: 74.455, capacityCubicFeet: 100 } as any });
+  const mixOwn = await mkProduct(mixS.id, 10, 500);
+  const mixHubP = await prisma.product.create({ data: { sellerId: mixS.id, name: 'HP' + uniq(), slug: 'hp-' + uniq(), price: 400, unit: 'pc', stockQuantity: 100, stockType: 'hub', approvalStatus: 'approved', isActive: true, images: { create: { imageUrl: '/uploads/products/check-dish.webp', isPrimary: true } } } as any });
+  await hubService.recordBatchIntake({ hubId: mixHub.id, productId: mixHubP.id, quantity: 10, batchNumber: 'MIX', expiryDate: new Date(Date.now() + 30 * DAY), measuredTemperatureCelsius: -20 });
+  const mixC = await mkUser();
+  const mixAddr = await prisma.userAddress.create({ data: { userId: mixC.id, addressLine1: 'House 4 Street', area: 'X', city: 'Lahore', latitude: 31.4728, longitude: 74.4538 } });
+  const ownLine = { productId: mixOwn.id, quantity: 1 };
+  const hubLine = { productId: mixHubP.id, quantity: 1, stockType: 'hub', hubId: mixHub.id };
+  const mixOrder = (items: any[]) => orderService.createOrder(mixC.id, { items, deliveryType: 'home_delivery', deliveryAddressId: mixAddr.id, paymentMethod: 'cod' } as any) as Promise<any>;
+  const ownFirst = await mixOrder([ownLine, hubLine]);
+  const hubFirst = await mixOrder([hubLine, ownLine]);
+  const shape = (o: any) => `fee=${Number(o.deliveryFee)} total=${Number(o.totalAmount)} by=${o.deliveryProvider}`;
+  ok('own dish and hub dish from one kitchen cost the same in either order, delivered by Nuray', shape(ownFirst) === shape(hubFirst) && ownFirst.deliveryProvider === 'platform', `${shape(ownFirst)} | ${shape(hubFirst)}`);
+
   // shortage: more than all sellable stock (CONC has 50, B 3 => 53 left) -> refused, nothing taken
   const before = (await prisma.hubInventory.findMany({ where: { hubId: hub.id }, orderBy: { batchNumber: 'asc' } })).map((b) => `${b.batchNumber}:${b.quantity}`).join();
   const shortage = await hubOrder(60).then(() => 'OK', (e: any) => e.code);
@@ -1175,6 +1214,16 @@ async function main() {
   await prisma.order.update({ where: { id: live.id }, data: { orderStatus: 'in_transit', paymentStatus: 'refund_pending' } });
   ok('an order whose money is being refunded cannot be marked delivered', (await adminOrderService.updateOrderStatus(live.id, admin.id, 'delivered').then(() => 'OK', (e: any) => e.code)) === 'ORDER_REFUNDED');
 
+  // a Nuray-delivered cash order with no rider cannot be completed by an admin: nobody would be charged the cash (audit R1-03)
+  const rlS = await mkSeller({ deliveryProvider: 'platform' });
+  const rlC = await mkUser();
+  const rlAddr = await prisma.userAddress.create({ data: { userId: rlC.id, addressLine1: 'House 3 Street', area: 'X', city: 'Lahore', latitude: 31.4728, longitude: 74.4538 } });
+  const rlP = await mkProduct(rlS.id, 5, 800);
+  const rlO: any = await orderService.createOrder(rlC.id, { items: [{ productId: rlP.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: rlAddr.id, paymentMethod: 'cod' } as any);
+  await prisma.order.update({ where: { id: rlO.id }, data: { orderStatus: 'in_transit' } });
+  const rlAfter = async () => prisma.order.findUnique({ where: { id: rlO.id } });
+  ok('an admin cannot deliver a Nuray-delivered cash order that has no rider', (await code(adminOrderService.updateOrderStatus(rlO.id, admin.id, 'delivered'))) === 'RIDER_REQUIRED' && (await rlAfter())!.orderStatus === 'in_transit' && (await rlAfter())!.paymentStatus === 'pending');
+
   // (9) payout can't be both completed and failed
   const poSeller = await mkSeller(); const poProd = await mkProduct(poSeller.id, 5, 1000);
   await prisma.sellerPayoutSchedule.create({ data: { sellerId: poSeller.id, minimumPayoutAmount: 1, payoutMethod: 'bank_transfer' } as any });
@@ -1357,6 +1406,9 @@ async function main() {
 
     const payC = await mkUser();
     const payP = await mkProduct(seller.id, 50, 200);
+    const trickP = await mkProduct(seller.id, 5, 200);
+    const trick: any = (await order(payC.id, [{ productId: trickP.id, quantity: 5 }], { paymentMethod: 'safepay' })).order;
+    ok('an online-checkout order cannot be reported as a transfer, which would hold its stock for ever', (await code(orderService.submitManualPayment(trick.id, payC.id, { referenceNumber: 'TID-TRICK' }))) === 'NOT_MANUAL_PAYMENT' && (await prisma.order.findUnique({ where: { id: trick.id } }))!.paymentStatus === 'pending');
     const onlineOrder: any = (await order(payC.id, [{ productId: payP.id, quantity: 2 }], { paymentMethod: 'safepay' })).order;
     const total = Number(onlineOrder.totalAmount);
     const started: any = await paymentService.processPayment(onlineOrder.id, payC.id, 'safepay');

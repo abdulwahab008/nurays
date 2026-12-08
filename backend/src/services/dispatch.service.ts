@@ -16,7 +16,7 @@ import { chooseRider, DispatchCandidate, inRiderArea, JobEnds, MAX_ACTIVE_JOBS, 
 import { jobAreas } from './rider-area.service';
 import { ON_DUTY_RIDER } from '../utils/riderDuty';
 import { notificationText } from '../utils/notificationText';
-import { reopenDeliveryData } from './delivery-lifecycle.service';
+import { dropRouteBonus, reopenDeliveryData } from './delivery-lifecycle.service';
 
 /**
  * Automatic assignment of delivery jobs to Nuray's own riders (see utils/dispatch.ts for the rules).
@@ -272,6 +272,7 @@ export async function takeBackDelivery(deliveryId: string, only: Prisma.Delivery
     data: reopenDeliveryData(job.riderId),
   });
   if (released.count === 0) return false;
+  await dropRouteBonus(prisma, job.riderId);
 
   const riderUserId = job.rider.userId;
   socketManager.removeUserFromOrder(riderUserId, job.orderId);

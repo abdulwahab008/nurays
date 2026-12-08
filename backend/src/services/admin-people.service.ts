@@ -1,5 +1,5 @@
 import { realPhoneOrNull } from '../utils/otp';
-import { reopenDeliveryData } from './delivery-lifecycle.service';
+import { dropRouteBonus, reopenDeliveryData } from './delivery-lifecycle.service';
 import { BEFORE_PICKUP_STATUSES, ON_THE_WAY_STATUSES } from '../utils/deliveryStatus';
 import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
@@ -139,6 +139,7 @@ export async function setRiderStatus(riderId: string, status: string) {
         where: { id: { in: toRelease.map((d) => d.id) }, riderId, status: { in: BEFORE_PICKUP_STATUSES } },
         data: reopenDeliveryData(riderId),
       });
+      await dropRouteBonus(tx, riderId);
     }
     const withFood = await tx.delivery.findMany({
       where: { riderId, status: { in: ON_THE_WAY_STATUSES } },

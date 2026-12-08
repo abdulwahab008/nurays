@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { realPhoneOrNull } from '../utils/otp';
 import { codCollectorOf, isCashAtDoor } from '../utils/paymentCustody';
 import { presentFile } from '../storage';
-import { cancelOpenDelivery, notifyDeliveryCancelled, reopenDeliveryData, CancelledDelivery } from './delivery-lifecycle.service';
+import { cancelOpenDelivery, dropRouteBonus, notifyDeliveryCancelled, reopenDeliveryData, CancelledDelivery } from './delivery-lifecycle.service';
 import { postDeliverySoon, takeBackDelivery } from './dispatch.service';
 import prisma from '../config/database';
 import { pageArgs } from '../utils/pagination';
@@ -409,6 +409,11 @@ export class AdminOrderService {
         const job = await tx.delivery.findFirst({
           where: { orderId, riderId: { not: null }, status: { notIn: ['cancelled', 'delivered', 'delivery_failed'] } },
         });
+        // A Nuray rider's cash is charged to that rider: with none on the order the cash would be charged to nobody
+        // while the kitchen is paid (audit R1-03).
+        if (isCodDelivery && codCollectorOf(order) === 'rider' && !job?.riderId) {
+          throw new AppError('Assign a rider before marking this cash order delivered: the cash must be charged to someone', 409, 'RIDER_REQUIRED');
+        }
         if (job?.riderId) {
           const closed = await tx.delivery.updateMany({
             where: { id: job.id, status: job.status },
@@ -640,6 +645,7 @@ export class AdminOrderService {
         where: { orderId },
         data: { ...reopenDeliveryData(previous?.riderId), deliveryNotes: null },
       });
+      await dropRouteBonus(tx, previous?.riderId);
       await tx.order.update({ where: { id: orderId }, data: { orderStatus: 'ready' } });
       await tx.orderItem.updateMany({
         where: { orderId, status: { not: 'cancelled' } },

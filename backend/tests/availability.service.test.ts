@@ -327,6 +327,14 @@ describe('validateOrderTiming', () => {
     expect(result.valid).toBe(false);
   });
 
+  it('books a kitchen with no rules of its own at most six days ahead', () => {
+    const seller = { preOrderOnly: false, advanceBookingMinDays: null, advanceBookingMaxDays: null };
+    expect(validateOrderTiming(seller, '2026-08-09', MONDAY_3PM_PKT).valid).toBe(true); // 6 days ahead
+    expect(validateOrderTiming(seller, '2026-08-10', MONDAY_3PM_PKT).valid).toBe(false);
+    expect(validateOrderTiming(seller, '2100-12-31', MONDAY_3PM_PKT).valid).toBe(false);
+    expect(validateOrderTiming(seller, '2026-08-02', MONDAY_3PM_PKT).valid).toBe(false); // yesterday
+  });
+
   it('rejects a date sooner than the configured minimum advance', () => {
     const seller = { preOrderOnly: false, advanceBookingMinDays: 2, advanceBookingMaxDays: 7 };
     const result = validateOrderTiming(seller, '2026-08-04', MONDAY_3PM_PKT); // only 1 day ahead
