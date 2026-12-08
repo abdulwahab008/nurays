@@ -9,6 +9,8 @@ jest.mock('../src/config/database', () => ({
     promotion: { findUnique: (...a: unknown[]) => findUnique(...a), findMany: (...a: unknown[]) => findMany(...a) },
     promotionUsage: { count: (...a: unknown[]) => count(...a), groupBy: (...a: unknown[]) => groupBy(...a) },
     cartItem: { findMany: (...a: unknown[]) => cartItems(...a) },
+    // A customer who has proven their phone, as a code Nuray pays for needs.
+    user: { findUnique: async () => ({ phoneVerified: true }) },
   },
 }));
 

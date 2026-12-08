@@ -60,7 +60,7 @@ async function createVerifiedCustomer(): Promise<TestUserSession> {
   });
 
   // 2. Ensure verified & active in DB
-  dbQuery(`UPDATE users SET email_verified = true, status = 'active' WHERE email = '${email}'`);
+  dbQuery(`UPDATE users SET email_verified = true, phone_verified = true, status = 'active' WHERE email = '${email}'`);
 
   // 3. Login via API
   const loginResp = await postJson(ctx, '/auth/login', {

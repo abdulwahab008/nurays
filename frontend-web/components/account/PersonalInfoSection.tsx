@@ -95,6 +95,8 @@ export function PersonalInfoSection({ profile, onReload, onSaved, showLocation =
         await authService.verifyPhone(phoneInput, phoneCode.trim(), currentPassword);
       }
       showToast(t('phoneVerified'), 'success');
+      // Checkout reads the signed-in user: cash on delivery opens up without signing in again.
+      setUser(user ? { ...user, phoneVerified: true } : null);
       setVerifyingPhone(false);
       setPhoneCode('');
       setPhoneCodeSent(false);

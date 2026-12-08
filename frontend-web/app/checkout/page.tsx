@@ -96,7 +96,7 @@ export default function CheckoutPage() {
   const t = useT(checkoutMessages);
   const tc = useT(commonMessages);
   const { locale } = useLocale();
-  const { isAuthenticated } = useAuthStore(useShallow((s) => ({ isAuthenticated: s.isAuthenticated })));
+  const { isAuthenticated, phoneVerified } = useAuthStore(useShallow((s) => ({ isAuthenticated: s.isAuthenticated, phoneVerified: s.user?.phoneVerified })));
   const { showToast } = useToast();
 
   const [cart, setCart] = useState<CartResponse | null>(null);
@@ -476,6 +476,8 @@ export default function CheckoutPage() {
             ? t('onlineUnavailable')
             : code === 'CASH_UNAVAILABLE'
               ? t('cashUnavailable')
+              : code === 'PHONE_VERIFICATION_REQUIRED'
+                ? t(paymentMethod === 'cod' ? 'phoneNeededForCash' : 'phoneNeededForCode')
               : code === 'PRICE_CHANGED'
                 ? t('priceChanged', { amount: formatPrice(changedTotal(apiErrorDetails(error)) ?? expectedTotal ?? 0) })
               : code === 'PAYMENT_METHOD_UNAVAILABLE'
@@ -858,7 +860,13 @@ export default function CheckoutPage() {
                       <p className="text-xs text-muted">{t(isPickup ? 'codHintPickup' : 'codHint')}</p>
                     </div>
                   </div>
-                  {paymentMethod === 'cod' && (
+                  {paymentMethod === 'cod' && phoneVerified === false && (
+                    <p role="status" className="mt-3 ms-7 pt-2.5 border-t border-line text-xs font-semibold text-accent-soft-ink" data-testid="cash-needs-phone">
+                      {t('phoneNeededForCash')}{' '}
+                      <Link href="/profile" className="underline">{t('verifyPhoneLink')}</Link>
+                    </p>
+                  )}
+                  {paymentMethod === 'cod' && phoneVerified !== false && (
                     <div className="mt-3 ms-7 pt-2.5 border-t border-line text-xs text-muted flex items-center gap-2">
                       <ShieldCheck className="w-3.5 h-3.5 text-brand-soft-ink shrink-0" />
                       <span>{t('codNote')}</span>
@@ -1174,7 +1182,7 @@ export default function CheckoutPage() {
                             showToast(t('voucherAppliedToast', { amount: formatPrice(applied.discountAmount) }), 'success');
                           }
                         } catch (err) {
-                          showToast(apiErrorMessage(err, t('invalidVoucher')), 'error');
+                          showToast(apiErrorCode(err) === 'PHONE_VERIFICATION_REQUIRED' ? t('phoneNeededForCode') : apiErrorMessage(err, t('invalidVoucher')), 'error');
                         } finally {
                           setPromoValidating(false);
                         }

@@ -55,6 +55,7 @@ async function createVerifiedCustomerWithData() {
 
   const verifyResp = await postJson(ctx, '/auth/verify-email', { token });
   expect(verifyResp.status()).toBe(200);
+  dbQuery(`UPDATE users SET phone_verified = true WHERE email = '${email}'`);
 
   // Login via API to get JWT
   const loginResp = await postJson(ctx, '/auth/login', {

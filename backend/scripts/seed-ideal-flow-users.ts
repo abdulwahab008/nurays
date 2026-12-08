@@ -17,7 +17,7 @@ const prisma = new PrismaClient();
 const PASSWORD = 'Password123!';
 
 async function account(passwordHash: string, a: { email: string; phone: string; userType: string; name: string; city?: string; staffRole?: string }) {
-  const fields = { passwordHash, userType: a.userType, status: 'active', emailVerified: true };
+  const fields = { passwordHash, userType: a.userType, status: 'active', emailVerified: true, phoneVerified: true };
   const user = await prisma.user.upsert({
     where: { email: a.email },
     update: fields,
