@@ -286,8 +286,12 @@ export class CartService {
     const pricing = await getPlatformDeliveryPricing();
     const sellerResults = new Map<string, ReturnType<typeof getDeliveryFeeForSeller>>();
     const undeliverable: string[] = [];
-    for (const item of items) {
-      if (sellerResults.has(item.sellerId)) continue;
+    // Any hub line makes the kitchen's whole part a Nuray delivery from that hub, as at checkout (audit R1-04).
+    const hubLineOf = new Map<string, (typeof items)[number]>();
+    for (const item of items) if (item.hub && !hubLineOf.has(item.sellerId)) hubLineOf.set(item.sellerId, item);
+    for (const line of items) {
+      if (sellerResults.has(line.sellerId)) continue;
+      const item = hubLineOf.get(line.sellerId) ?? line;
       const originLat = item.hub?.latitude != null ? Number(item.hub.latitude) : (item.seller.latitude != null ? Number(item.seller.latitude) : null);
       const originLng = item.hub?.longitude != null ? Number(item.hub.longitude) : (item.seller.longitude != null ? Number(item.seller.longitude) : null);
       const result = getDeliveryFeeForSeller(
