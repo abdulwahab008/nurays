@@ -1147,6 +1147,16 @@ async function main() {
   await prisma.order.update({ where: { id: live.id }, data: { orderStatus: 'in_transit', paymentStatus: 'refund_pending' } });
   ok('an order whose money is being refunded cannot be marked delivered', (await adminOrderService.updateOrderStatus(live.id, admin.id, 'delivered').then(() => 'OK', (e: any) => e.code)) === 'ORDER_REFUNDED');
 
+  // a Nuray-delivered cash order with no rider cannot be completed by an admin: nobody would be charged the cash (audit R1-03)
+  const rlS = await mkSeller({ deliveryProvider: 'platform' });
+  const rlC = await mkUser();
+  const rlAddr = await prisma.userAddress.create({ data: { userId: rlC.id, addressLine1: 'House 3 Street', area: 'X', city: 'Lahore', latitude: 31.4728, longitude: 74.4538 } });
+  const rlP = await mkProduct(rlS.id, 5, 800);
+  const rlO: any = await orderService.createOrder(rlC.id, { items: [{ productId: rlP.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: rlAddr.id, paymentMethod: 'cod' } as any);
+  await prisma.order.update({ where: { id: rlO.id }, data: { orderStatus: 'in_transit' } });
+  const rlAfter = async () => prisma.order.findUnique({ where: { id: rlO.id } });
+  ok('an admin cannot deliver a Nuray-delivered cash order that has no rider', (await code(adminOrderService.updateOrderStatus(rlO.id, admin.id, 'delivered'))) === 'RIDER_REQUIRED' && (await rlAfter())!.orderStatus === 'in_transit' && (await rlAfter())!.paymentStatus === 'pending');
+
   // (9) payout can't be both completed and failed
   const poSeller = await mkSeller(); const poProd = await mkProduct(poSeller.id, 5, 1000);
   await prisma.sellerPayoutSchedule.create({ data: { sellerId: poSeller.id, minimumPayoutAmount: 1, payoutMethod: 'bank_transfer' } as any });
