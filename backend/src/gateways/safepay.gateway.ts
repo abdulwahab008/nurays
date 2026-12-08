@@ -12,8 +12,9 @@
  *     webhook shared secret.
  *  5. Server-side lookup of a tracker: GET {api}/reporter/api/v1/payments/{tracker} with the
  *     secret key in the x-sfpy-merchant-secret header. A payment is settled by a signed return (3)
- *     or a verified webhook (4); the lookup settles one only when neither came, before its session
- *     is closed or its order cancelled as unpaid (online-payment.service reconcileAttempt).
+ *     once this lookup says paid, or by a verified webhook (4); the lookup alone settles one when
+ *     neither came, before its session is closed or its order cancelled as unpaid
+ *     (online-payment.service reconcileAttempt).
  *
  * The init amount is in rupees (decimals allowed), as in Safepay's classic integration;
  * confirm in the sandbox before going live.

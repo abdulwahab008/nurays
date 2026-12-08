@@ -2,6 +2,7 @@
  * Safepay's signatures: the right one passes, and nothing else does, in particular not the right one with something
  * written after it (Buffer.from(text, 'hex') stops at the first character that is not a hex digit, so it used to be accepted).
  * The controller answers a bad webhook in the standard error shape and never leaves the customer on a raw error page.
+ * A correctly signed return settles nothing until Safepay itself says the money was taken (audit R2-04).
  */
 import crypto from 'crypto';
 import type { Request, Response } from 'express';
@@ -10,8 +11,10 @@ jest.mock('../src/config/database', () => ({ __esModule: true, default: {} }));
 jest.mock('../src/config/sentry', () => ({ reportError: jest.fn() }));
 const attemptByTracker = jest.fn();
 const settleAttempt = jest.fn();
+const trackerState = jest.fn();
 jest.mock('../src/services/online-payment.service', () => ({
   settleAttempt: (...a: unknown[]) => settleAttempt(...a),
+  trackerState: (...a: unknown[]) => trackerState(...a),
   attemptByTracker: (...a: unknown[]) => attemptByTracker(...a),
   landingUrlFor: (r: { outcome: string }, ok: boolean) => `http://web.test/payment/return?result=${r.outcome}&ok=${ok}`,
   successfulTrackerFromWebhook: (b: any) => b?.data?.tracker ?? null,
@@ -81,12 +84,25 @@ describe('safepayReturn', () => {
     expect(out.redirect).toHaveBeenCalledWith(303, 'http://web.test/payment/return?result=unknown&ok=false');
   });
 
-  it('settles a correctly signed return and redirects', async () => {
+  const signedReturn = () => ({ query: { tracker: 'track_123', sig: returnSig('track_123') }, body: {} }) as unknown as Request;
+
+  it('settles a correctly signed return Safepay says is paid, and redirects', async () => {
+    trackerState.mockResolvedValue('paid');
     settleAttempt.mockResolvedValue({ outcome: 'paid' });
     const out = res();
-    await safepayReturn({ query: { tracker: 'track_123', sig: returnSig('track_123') }, body: {} } as unknown as Request, out);
+    await safepayReturn(signedReturn(), out);
+    expect(trackerState).toHaveBeenCalledWith('track_123');
     expect(settleAttempt).toHaveBeenCalledWith('track_123', 'return', null);
     expect(out.redirect).toHaveBeenCalledWith(303, 'http://web.test/payment/return?result=paid&ok=true');
+  });
+
+  it.each(['unpaid', 'unknown'])('settles nothing on a correctly signed return when Safepay says %s', async (state) => {
+    trackerState.mockResolvedValue(state);
+    attemptByTracker.mockResolvedValue({ purpose: 'order', orderId: 'order-1' });
+    const out = res();
+    await safepayReturn(signedReturn(), out);
+    expect(settleAttempt).not.toHaveBeenCalled();
+    expect(out.redirect).toHaveBeenCalledWith(303, 'http://web.test/payment/return?result=unknown&ok=false');
   });
 });
 
