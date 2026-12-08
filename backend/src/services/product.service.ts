@@ -10,7 +10,7 @@ import { getPlatformDeliveryPricing } from './delivery-pricing.service';
 import { searchRankedProductIds } from './ranking.service';
 import { AppError } from '../middleware/errorHandler';
 import { computeSellerAvailability, isAcceptingOrders, type SellerAvailabilityInput } from './availability.service';
-import { getDeliveryFeeForSeller, haversineKm, type PlatformDeliveryPricing, type SellerDeliveryPolicy } from '../utils/deliveryFee';
+import { blurredPin, getDeliveryFeeForSeller, haversineKm, PIN_GRID_DEG, type PlatformDeliveryPricing, type SellerDeliveryPolicy } from '../utils/deliveryFee';
 import { splitDeliveryFees } from '../utils/orderPricing';
 import { HAS_COVER_PHOTO, HAS_PHOTO, IN_LIVE_AREA, RESTAURANT_RADIUS_KM, buyerPoint, restaurantReaches, restaurantsNearWhere, type BuyerPoint } from '../utils/liveArea';
 import { isOnMenu, menuNote, normalizeMenuInput, onMenuWhere } from '../utils/menu';
@@ -157,10 +157,11 @@ async function sellersPassingComputedFilters(
   if (opts.maxDistanceKm != null && hasLocation) {
     const lat = opts.customerLat!;
     const lng = opts.customerLng!;
-    const latDelta = opts.maxDistanceKm / KM_PER_DEGREE_LATITUDE;
+    // Widened by half a grid cell: the distance below is measured from the cell's centre, up to that far from the pin.
+    const latDelta = opts.maxDistanceKm / KM_PER_DEGREE_LATITUDE + PIN_GRID_DEG / 2;
     box.push({ latitude: { gte: lat - latDelta, lte: lat + latDelta } });
     const cosLat = Math.cos((lat * Math.PI) / 180);
-    const lngDelta = cosLat > 0.01 ? opts.maxDistanceKm / (KM_PER_DEGREE_LATITUDE * cosLat) : 360;
+    const lngDelta = cosLat > 0.01 ? opts.maxDistanceKm / (KM_PER_DEGREE_LATITUDE * cosLat) + PIN_GRID_DEG / 2 : 360;
     // Skip the longitude bound where the box would wrap around the antimeridian.
     if (lng - lngDelta >= -180 && lng + lngDelta <= 180) {
       box.push({ longitude: { gte: lng - lngDelta, lte: lng + lngDelta } });
@@ -176,15 +177,16 @@ async function sellersPassingComputedFilters(
   return sellers
     .filter((seller) => {
       if (opts.openNow && !computeSellerAvailability(seller).isOpen) return false;
+      const pin = blurredPin(seller);
       if (pricing) {
-        const quote = customerDeliveryQuote(seller, opts.customerLat, opts.customerLng, opts.customerCommunityId, pricing);
+        const quote = customerDeliveryQuote(pin, opts.customerLat, opts.customerLng, opts.customerCommunityId, pricing);
         if (opts.freeDelivery && (!quote.deliverable || quote.fee > 0)) return false;
         // The area's own kitchens stay (one may only offer pick-up); others only when they deliver here.
         if (opts.deliversHere && !quote.deliverable && seller.communityId !== opts.customerCommunityId) return false;
       }
       const distanceKm =
-        hasLocation && seller.latitude != null && seller.longitude != null
-          ? haversineKm(opts.customerLat!, opts.customerLng!, Number(seller.latitude), Number(seller.longitude))
+        hasLocation && pin.latitude != null && pin.longitude != null
+          ? haversineKm(opts.customerLat!, opts.customerLng!, pin.latitude, pin.longitude)
           : null;
       if (opts.maxDistanceKm != null && hasLocation && (distanceKm == null || distanceKm > opts.maxDistanceKm)) {
         return false;
@@ -261,7 +263,7 @@ export async function computeCustomerFacingSellerInfo(
   if ((customerLat == null || customerLng == null) && !customerCommunityId) {
     return { isAcceptingOrders: accepting.accepting, acceptingReason: accepting.reason, delivery: null };
   }
-  const quote = customerDeliveryQuote(seller, customerLat, customerLng, customerCommunityId, await getPlatformDeliveryPricing());
+  const quote = customerDeliveryQuote(blurredPin(seller), customerLat, customerLng, customerCommunityId, await getPlatformDeliveryPricing());
   // A restaurant reaches only customers within 5 km (their location, else their area's centre).
   const tooFar =
     seller.businessType === 'restaurant' &&

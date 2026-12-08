@@ -1,7 +1,7 @@
 import prisma from '../config/database';
 import { logger } from '../utils/logger';
 import { AppError } from '../middleware/errorHandler';
-import { haversineKm } from '../utils/deliveryFee';
+import { blurredPin, haversineKm } from '../utils/deliveryFee';
 import { inArea } from './product.service';
 import { HAS_COVER_PHOTO, HAS_PHOTO, restaurantReaches, type BuyerPoint } from '../utils/liveArea';
 import { onMenuWhere } from '../utils/menu';
@@ -46,6 +46,7 @@ const SELLER_CARD_SELECT = {
 
 /** `from` is where the customer is (or their area's centre): the card says how far the kitchen is from there. */
 function sellerCard(s: Prisma.SellerGetPayload<{ select: typeof SELLER_CARD_SELECT }>, from: BuyerPoint) {
+  const pin = blurredPin(s);
   return {
     id: s.id,
     businessName: s.businessName,
@@ -62,8 +63,8 @@ function sellerCard(s: Prisma.SellerGetPayload<{ select: typeof SELLER_CARD_SELE
     // The kitchen's own area, not the one the customer chose.
     area: s.primaryCommunityName,
     distanceKm:
-      from && s.latitude != null && s.longitude != null
-        ? Math.round(haversineKm(from.lat, from.lng, Number(s.latitude), Number(s.longitude)) * 10) / 10
+      from && pin.latitude != null && pin.longitude != null
+        ? Math.round(haversineKm(from.lat, from.lng, pin.latitude, pin.longitude) * 10) / 10
         : null,
     products: s.products.map((p) => ({
       id: p.id,

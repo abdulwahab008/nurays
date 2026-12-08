@@ -168,6 +168,15 @@ local driver the link is an HMAC-SHA256 signature over key and expiry (`FILE_URL
 `X-Content-Type-Options: nosniff` and a locked-down CSP. For S3 the private bucket must not be publicly readable
 (see the deployment guide).
 
+## Kitchen locations
+
+Most kitchens are homes. No public response carries a kitchen's pin, and every distance, delivery fee, delivery time
+and "delivers here" answer that anyone can ask for from a point they choose (dish and kitchen pages, listings and
+their filters, area kitchen cards, saved kitchens) is measured from the centre of the kitchen's 0.005-degree grid
+cell (`blurredPin`, about 550 x 470 m in Lahore), so readings from several points lead to that centre, not the
+house. The "within X km" filter takes only set steps (1, 2, 3, 5, 10, 15, 20, 30, 50 km). The checkout quote, the
+order's fee and the rider's route use the real pin. Restaurants' 5 km reach is also worked out from the real pin.
+
 ## Payment security
 
 Full flows are in [PAYMENT_GATEWAY_INTEGRATION.md](PAYMENT_GATEWAY_INTEGRATION.md). The controls:
