@@ -1,11 +1,11 @@
 import { queueEmail } from '../jobs/email.jobs';
-import { maskEmail } from '../utils/mask';
+import { maskEmail, maskPhone } from '../utils/mask';
 import { logger } from '../utils/logger';
 import { emailButton, emailLayout, escapeHtml } from './email.service';
 
 /**
  * E-mails that tell a person something happened to their own account, so that a change they did not make is
- * noticed: the password was changed, or the account was pointed at another e-mail address.
+ * noticed: the password was changed, or the account was pointed at another e-mail address or sign-in phone.
  *
  * They go only to an address whose owner has proven it (an address merely typed into a profile may belong to a
  * stranger), and they are queued: a mail server that is down must neither undo nor delay the change they report.
@@ -59,6 +59,24 @@ ${emailButton(helpUrl, 'Contact Nuray')}`
   return { subject, html, text };
 }
 
+export function phoneChangedNotice(o: { name: string; newPhone: string; at: Date }): Notice {
+  const when = whenInPakistan(o.at);
+  const resetUrl = `${frontendUrl()}/forgot-password`;
+  const helpUrl = `${frontendUrl()}/help`;
+  const masked = maskPhone(o.newPhone);
+  const subject = 'A new phone number can sign in to your Nuray account';
+  const html = emailLayout(
+    subject,
+    `<h2 style="margin-top:0;">Your account has a new phone number</h2>
+<p>Hi ${escapeHtml(o.name)}, on ${escapeHtml(when)} (Pakistan time) the phone number <strong>${escapeHtml(masked)}</strong> was verified on your Nuray account. It can now be used to sign in with a code sent by SMS.</p>
+<p>If this was you, there is nothing to do.</p>
+<p><strong>If it was not you</strong>, someone else may know your password. Choose a new one now, then write to us from the <a href="${escapeHtml(helpUrl)}">help page</a>:</p>
+${emailButton(resetUrl, 'Reset my password')}`
+  );
+  const text = `Hi ${o.name}, on ${when} (Pakistan time) the phone number ${masked} was verified on your Nuray account. It can now be used to sign in with a code sent by SMS.\n\nIf this was you, there is nothing to do.\n\nIf it was not you, someone else may know your password. Choose a new one now: ${resetUrl}\nThen write to us from the help page (${helpUrl}).`;
+  return { subject, html, text };
+}
+
 interface Recipient {
   /** The address as it stood before the change. */
   email: string | null | undefined;
@@ -86,4 +104,10 @@ export async function notifyPasswordChanged(user: Recipient, at: Date = new Date
 export async function notifyEmailChanged(before: Recipient, newEmail: string, at: Date = new Date()): Promise<void> {
   if (!before.email || !before.emailVerified) return;
   await send(before.email, emailChangedNotice({ name: before.fullName || 'there', newEmail, at }), 'e-mail changed');
+}
+
+/** Tell the owner of the (verified) address that a new phone number can sign in to the account. */
+export async function notifyPhoneChanged(user: Recipient, newPhone: string, at: Date = new Date()): Promise<void> {
+  if (!user.email || !user.emailVerified) return;
+  await send(user.email, phoneChangedNotice({ name: user.fullName || 'there', newPhone, at }), 'phone changed');
 }

@@ -73,10 +73,10 @@ export const authService = {
     return response.data;
   },
 
-  verifyPhone: async (phone: string, otp: string) => {
+  verifyPhone: async (phone: string, otp: string, currentPassword?: string) => {
     const response = await apiClient.post<ApiResponse<{ phone: string; phoneVerified: boolean }>>(
       '/auth/phone/verify',
-      { phone, otp }
+      currentPassword ? { phone, otp, currentPassword } : { phone, otp }
     );
     return response.data;
   },

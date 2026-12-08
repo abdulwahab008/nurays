@@ -90,7 +90,7 @@ router.post('/change-password', authenticate, validate(changePasswordSchema), ad
 
 // Phone verification for the signed-in account (also how an account adds a real number)
 router.post('/phone/request', authenticate, phoneVerifyRequestLimiter, otpTargetLimiter, validate(requestPhoneVerificationSchema), requestPhoneVerification);
-router.post('/phone/verify', authenticate, loginLimiter, validate(verifyPhoneSchema), verifyPhone);
+router.post('/phone/verify', authenticate, loginLimiter, validate(verifyPhoneSchema), admitPasswordWork(verifyPhone));
 
 export default router;
 

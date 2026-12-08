@@ -17,9 +17,9 @@ import { permissionsFor } from '../utils/permissions';
 import { generateVerificationToken } from '../utils/email-verification';
 import { assertVerifyMailAllowed } from '../utils/mailBudget';
 import { assertPasswordStrength, MIN_PASSWORD_LENGTH, MIN_STAFF_PASSWORD_LENGTH } from '../utils/password-policy';
-import { assertCurrentPassword } from './reauth.service';
+import { assertCurrentPassword, confirmPasswordIfSet } from './reauth.service';
 import { budgetAdd, budgetReset } from '../utils/attemptBudget';
-import { notifyPasswordChanged } from './account-notice.service';
+import { notifyPasswordChanged, notifyPhoneChanged } from './account-notice.service';
 import { logger } from '../utils/logger';
 
 /** A unique stand-in number for an account with no (or an evicted) real phone. Never a real number: +999 isn't assigned. */
@@ -569,9 +569,17 @@ export class AuthService {
   /**
    * Finish verifying a phone number: the OTP proves the signed-in user controls it, so it
    * becomes theirs and verified. An account that merely claimed it without proof loses it.
+   * The number then signs in to the account by SMS code, so a session alone must not set it (audit R2-02): the
+   * password is asked for again when there is one (before the code, so a refusal does not use it up), the change is
+   * recorded, and the owner is told.
    */
-  async verifyPhone(userId: string, phone: string, otpCode: string) {
+  async verifyPhone(userId: string, phone: string, otpCode: string, currentPassword?: string, ctx: { ip?: string | null } = {}) {
     const formattedPhone = formatPhoneNumber(phone);
+    const owner = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, phone: true, passwordHash: true, email: true, emailVerified: true, profile: { select: { fullName: true } } },
+    });
+    await confirmPasswordIfSet(owner, currentPassword, 'Enter your password to change the phone number', ctx);
     await otpService.verifyOTP(formattedPhone, otpCode, 'registration');
 
     let evictedId: string | null = null;
@@ -595,6 +603,10 @@ export class AuthService {
       return { phone: user.phone, phoneVerified: user.phoneVerified };
     });
     if (evictedId) await forgetAuthUsers(evictedId);
+    void recordAudit({ userId, action: 'auth:PHONE_VERIFIED', entityType: 'user', entityId: userId, ipAddress: ctx.ip ?? null, responseStatus: 200 });
+    if (owner && owner.phone !== formattedPhone) {
+      void notifyPhoneChanged({ email: owner.email, emailVerified: owner.emailVerified, fullName: owner.profile?.fullName }, formattedPhone);
+    }
     return result;
   }
 

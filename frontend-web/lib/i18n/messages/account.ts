@@ -107,6 +107,7 @@ export const accountMessages = defineMessages({
     deleteConfirmPrompt: 'This cannot be undone. Type DELETE to close your account.',
     deletePasswordPrompt: 'Enter your password to confirm.',
     emailChangePasswordPrompt: 'Enter your password to change the email address on this account.',
+    phoneChangePasswordPrompt: 'Enter your password to set the phone number that signs in to this account.',
     accountDeleted: 'Your account has been closed.',
     // Addresses
     loadingMap: 'Loading map...',
@@ -420,6 +421,7 @@ export const accountMessages = defineMessages({
     deleteConfirmPrompt: 'یہ واپس نہیں ہو سکتا۔ اکاؤنٹ بند کرنے کے لیے DELETE لکھیں۔',
     deletePasswordPrompt: 'تصدیق کے لیے اپنا پاس ورڈ لکھیں۔',
     emailChangePasswordPrompt: 'اس اکاؤنٹ کا ای میل بدلنے کے لیے اپنا پاس ورڈ لکھیں۔',
+    phoneChangePasswordPrompt: 'اس اکاؤنٹ میں سائن اِن ہونے والا فون نمبر رکھنے کے لیے اپنا پاس ورڈ لکھیں۔',
     accountDeleted: 'آپ کا اکاؤنٹ بند کر دیا گیا ہے۔',
     loadingMap: 'نقشہ لوڈ ہو رہا ہے...',
     'type.home': 'گھر',

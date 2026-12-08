@@ -78,6 +78,7 @@ export const requestPhoneVerificationSchema = z.object({
 export const verifyPhoneSchema = z.object({
   phone: z.string().min(10).max(15),
   otp: z.string().length(6),
+  currentPassword: z.string().max(200).optional(),
 });
 
 export const forgotPasswordSchema = z.object({

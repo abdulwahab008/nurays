@@ -37,7 +37,7 @@ export const verifyPhone = async (req: Request, res: Response) => {
   if (!req.user) {
     throw new AppError('Authentication required', 401, 'AUTH_REQUIRED');
   }
-  const result = await authService.verifyPhone(req.user.userId, req.body.phone, req.body.otp);
+  const result = await authService.verifyPhone(req.user.userId, req.body.phone, req.body.otp, req.body.currentPassword, { ip: req.ip });
   res.status(200).json({ success: true, message: 'Phone number verified', data: result });
 };
 

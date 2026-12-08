@@ -85,7 +85,15 @@ export function PersonalInfoSection({ profile, onReload, onSaved, showLocation =
   const confirmPhoneCode = async () => {
     setPhoneBusy(true);
     try {
-      await authService.verifyPhone(phoneInput, phoneCode.trim());
+      // The number signs in to the account by SMS code: the server asks for the password when there is one.
+      try {
+        await authService.verifyPhone(phoneInput, phoneCode.trim());
+      } catch (error) {
+        if (apiErrorCode(error) !== 'PASSWORD_REQUIRED') throw error;
+        const currentPassword = await askDialog({ title: t('password'), message: t('phoneChangePasswordPrompt'), type: 'password' });
+        if (!currentPassword) return;
+        await authService.verifyPhone(phoneInput, phoneCode.trim(), currentPassword);
+      }
       showToast(t('phoneVerified'), 'success');
       setVerifyingPhone(false);
       setPhoneCode('');
