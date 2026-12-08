@@ -445,6 +445,16 @@ async function main() {
   b = await csBal();
   ok('a refund the platform sent on money the seller kept is recovered from the seller', Math.abs(b.sellerOwesPlatform - (150 + 1050)) < 0.01 && Math.abs(b.available - (900 - 1050)) < 0.01, JSON.stringify(b));
 
+  // the same when the delivery failed and an admin refunded the order instead of cancelling it (it stays delivery_failed)
+  const tr3: any = await csOrder('bank');
+  await orderService.submitManualPayment(tr3.id, custC.id, { referenceNumber: 'TID-' + uniq() });
+  await orderService.confirmManualPayment(tr3.id, csUser, true);
+  await prisma.order.update({ where: { id: tr3.id }, data: { orderStatus: 'delivery_failed' } });
+  await adminOrderService.processRefund(tr3.id, admin.id);
+  await completeRefund((await prisma.refund.findFirst({ where: { orderId: tr3.id } }))!.id, admin.id, 'TXN-' + uniq());
+  b = await csBal();
+  ok('a refund on a failed delivery of money the seller kept is recovered from the seller too', Math.abs(b.sellerOwesPlatform - (150 + 1050 + 1050)) < 0.01, JSON.stringify(b));
+
   // the seller funds their own deal; the platform funds its own code
   const promoTag = uniq();
   const deal = await prisma.promotion.create({ data: { sellerId: cs.id, code: 'CSHALF' + promoTag, name: 'half', discountType: 'percentage', discountValue: 50, validFrom: new Date(Date.now() - 1e6), validUntil: new Date(Date.now() + 1e9), usageLimitPerUser: 9 } as any });
