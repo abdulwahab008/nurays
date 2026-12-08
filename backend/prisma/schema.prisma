@@ -976,7 +976,7 @@ model PaymentAttempt {
   amount     Decimal   @db.Decimal(10, 2)
   status     String    @default("pending") // pending | paid | duplicate | expired
   reference  String?
-  settledVia String?   @map("settled_via") // return | webhook
+  settledVia String?   @map("settled_via") // return | webhook | lookup
   paidAt     DateTime? @map("paid_at")
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")

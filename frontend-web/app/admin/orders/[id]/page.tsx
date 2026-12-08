@@ -82,7 +82,7 @@ type Investigation = NonNullable<OrderDetail['investigation']>;
 type InvestigationRow = { text: ReactNode; raw: string };
 
 const ATTEMPT_STATUS: Record<string, string> = { pending: 'started, not finished', paid: 'paid', duplicate: 'paid a second time', expired: 'expired before it was paid' };
-const SETTLED_VIA: Record<string, string> = { return: 'confirmed when the customer came back', webhook: 'confirmed by the gateway' };
+const SETTLED_VIA: Record<string, string> = { return: 'confirmed when the customer came back', webhook: 'confirmed by the gateway', lookup: 'found when the gateway was asked before cancelling' };
 const WALLET_TYPE: Record<string, string> = { credit: 'Added to the wallet', debit: 'Paid from the wallet' };
 const LEDGER_TYPE: Record<string, string> = {
   customer_payment: 'Customer paid',

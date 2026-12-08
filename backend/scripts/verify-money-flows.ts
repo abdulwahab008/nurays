@@ -1274,6 +1274,8 @@ async function main() {
     const crypto = require('crypto');
     let initCount = 0;
     const lastInit: any[] = [];
+    // What the stand-in's lookup reports per tracker (TRACKER_STARTED when not set); DOWN answers 500.
+    const sfStates: Record<string, string> = {};
     const sfServer = http.createServer((req: any, res: any) => {
       let body = '';
       req.on('data', (c: any) => (body += c));
@@ -1282,6 +1284,13 @@ async function main() {
           lastInit.push(JSON.parse(body || '{}'));
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ data: { token: `track_${++initCount}_${uniq()}` } }));
+        }
+        const lookup = req.method === 'GET' && /^\/reporter\/api\/v1\/payments\/([^/]+)$/.exec(req.url);
+        if (lookup && req.headers['x-sfpy-merchant-secret'] === 'sk_test_secret') {
+          const tracker = decodeURIComponent(lookup[1]);
+          if (sfStates[tracker] === 'DOWN') { res.writeHead(500); return res.end('{}'); }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ data: { tracker: { token: tracker, state: sfStates[tracker] ?? 'TRACKER_STARTED' } } }));
         }
         res.writeHead(404);
         res.end('{}');
@@ -1388,6 +1397,41 @@ async function main() {
     await op.expireAbandonedAttempts();
     const expired = await prisma.paymentAttempt.findUnique({ where: { tracker: abStart.paymentId } });
     ok('online payment: an abandoned session expires, and a late confirmation still settles it', expired?.status === 'expired' && (await op.settleAttempt(abStart.paymentId, 'webhook')).outcome === 'paid');
+
+    // A lost confirmation (no return, no webhook): Safepay is asked before the order is cancelled or the session closed.
+    const { sweepStaleOrders: sweepUnpaid } = require('../src/services/order-maintenance.service');
+    const lostOrder = async (state: string) => {
+      const c = await mkUser();
+      const o: any = (await order(c.id, [{ productId: payP.id, quantity: 1 }], { paymentMethod: 'safepay' })).order;
+      const started: any = await paymentService.processPayment(o.id, c.id, 'safepay');
+      sfStates[started.paymentId] = state;
+      await prisma.order.update({ where: { id: o.id }, data: { createdAt: new Date(Date.now() - 61 * 60 * 1000) } });
+      return { o, tracker: started.paymentId };
+    };
+    const lostPaid = await lostOrder('TRACKER_ENDED');
+    const lostUnpaid = await lostOrder('TRACKER_STARTED');
+    const lostUnknown = await lostOrder('DOWN');
+    await sweepUnpaid();
+    const after = async (l: { o: any; tracker: string }) => ({ order: (await prisma.order.findUnique({ where: { id: l.o.id } }))!, attempt: (await prisma.paymentAttempt.findUnique({ where: { tracker: l.tracker } }))! });
+    const lp = await after(lostPaid);
+    ok('online payment: a payment Safepay took whose confirmation was lost is settled, not cancelled as unpaid',
+      lp.order.paymentStatus === 'paid' && lp.order.orderStatus !== 'cancelled' && lp.attempt.status === 'paid' && lp.attempt.settledVia === 'lookup', `${lp.order.orderStatus}/${lp.order.paymentStatus} ${lp.attempt.status}/${lp.attempt.settledVia}`);
+    const lu = await after(lostUnpaid);
+    ok('online payment: an order Safepay says was never paid is still cancelled after the hour', lu.order.orderStatus === 'cancelled' && lu.order.paymentStatus !== 'paid', `${lu.order.orderStatus}/${lu.order.paymentStatus}`);
+    const lk = await after(lostUnknown);
+    ok('online payment: while Safepay cannot be asked the order is kept, not cancelled blind', lk.order.orderStatus === 'pending' && lk.attempt.status === 'pending', `${lk.order.orderStatus}/${lk.attempt.status}`);
+    sfStates[lostUnknown.tracker] = 'TRACKER_STARTED';
+    await sweepUnpaid();
+    ok('online payment: and it is cancelled once Safepay answers that nothing was paid', (await after(lostUnknown)).order.orderStatus === 'cancelled');
+
+    const lostTu = await op.startWalletTopup(tuC.id, 700);
+    sfStates[lostTu.tracker] = 'TRACKER_ENDED';
+    await prisma.paymentAttempt.update({ where: { tracker: lostTu.tracker }, data: { createdAt: new Date(Date.now() - 3 * 3600e3) } });
+    const tuBefore = Number((await prisma.wallet.findUnique({ where: { userId: tuC.id } }))!.balance);
+    await op.expireAbandonedAttempts();
+    const lostTuAttempt = await prisma.paymentAttempt.findUnique({ where: { tracker: lostTu.tracker } });
+    ok('wallet top-up: a top-up Safepay took whose confirmation was lost is credited before the session would expire',
+      lostTuAttempt?.status === 'paid' && lostTuAttempt?.settledVia === 'lookup' && Number((await prisma.wallet.findUnique({ where: { userId: tuC.id } }))!.balance) === tuBefore + 700, `${lostTuAttempt?.status} ${tuBefore}`);
 
     sfServer.close();
     for (const k of ['SAFEPAY_PUBLIC_KEY', 'SAFEPAY_SECRET_KEY', 'SAFEPAY_WEBHOOK_SECRET', 'SAFEPAY_API_URL', 'SAFEPAY_CHECKOUT_URL']) delete process.env[k];

@@ -11,9 +11,9 @@
  *     signed in the X-SFPY-SIGNATURE header: HMAC-SHA512 of JSON.stringify(body.data) with the
  *     webhook shared secret.
  *  5. Server-side lookup of a tracker: GET {api}/reporter/api/v1/payments/{tracker} with the
- *     secret key in the x-sfpy-merchant-secret header. Used for diagnostics only: a payment is
- *     settled only by a signed return (3) or a verified webhook (4), never by a lookup whose
- *     state names this code can't be sure of.
+ *     secret key in the x-sfpy-merchant-secret header. A payment is settled by a signed return (3)
+ *     or a verified webhook (4); the lookup settles one only when neither came, before its session
+ *     is closed or its order cancelled as unpaid (online-payment.service reconcileAttempt).
  *
  * The init amount is in rupees (decimals allowed), as in Safepay's classic integration;
  * confirm in the sandbox before going live.
@@ -113,7 +113,6 @@ export function verifySafepayWebhook(body: unknown, signature: string | undefine
   return safeEqualHex(expected, signature);
 }
 
-/** Safepay's own record of a checkout session (diagnostics). Throws when it can't be reached. */
 /** Safepay's reporter answer for one payment (the fields read here). */
 interface SafepayLookupResponse {
   message?: string;
@@ -121,6 +120,7 @@ interface SafepayLookupResponse {
   data?: { state?: string; tracker?: { state?: string }; payment?: { state?: string } };
 }
 
+/** Safepay's own record of a checkout session. Throws when it can't be reached. */
 export async function fetchSafepayPayment(tracker: string): Promise<{ state: string; raw: unknown }> {
   const res = await fetch(`${apiBase()}/reporter/api/v1/payments/${encodeURIComponent(tracker)}`, {
     headers: { 'x-sfpy-merchant-secret': secretKey() },
@@ -163,8 +163,8 @@ export const safepayGateway: IPaymentGateway = {
     }
   },
 
-  // Reports where Safepay says the session stands, but never 'completed': Safepay payments
-  // are settled only by the signed return or a verified webhook (see payment.service).
+  // Reports where Safepay says the session stands, but never 'completed': the customer asking does not settle a payment
+  // (the signed return, a verified webhook or the reconciliation before cancelling does, see online-payment.service).
   async verifyPayment(req: VerifyPaymentRequest): Promise<VerifyPaymentResult> {
     if (!this.isConfigured()) {
       return { success: false, status: 'failed', message: 'Safepay not configured', errorCode: 'GATEWAY_NOT_CONFIGURED' };
