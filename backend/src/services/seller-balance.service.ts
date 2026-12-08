@@ -130,7 +130,8 @@ export interface BalanceOrder {
 
 /**
  * The orders that matter to a kitchen's balance: delivered ones (earned if still paid, or refunded after delivery), and
- * cancelled ones whose money was collected or refunded.
+ * cancelled ones whose money was collected or refunded, and failed deliveries an admin refunded (they stay delivery_failed
+ * and earn nothing, like a cancelled order). A failed delivery with no refund is left out: it may still be retried.
  */
 async function balanceOrders(client: Client, sellerId: string): Promise<BalanceOrder[]> {
   const rows = await client.$queryRaw<
@@ -199,6 +200,7 @@ async function balanceOrders(client: Client, sellerId: string): Promise<BalanceO
     WHERE (o.order_status IN ('delivered', 'completed') AND o.payment_status IN ('paid', 'refund_pending', 'refunded'))
        OR (o.order_status IN ('cancelled', 'refunded')
            AND (o.paid_at IS NOT NULL OR EXISTS (SELECT 1 FROM refunds c WHERE c.order_id = o.id AND c.status = 'completed')))
+       OR (o.order_status = 'delivery_failed' AND EXISTS (SELECT 1 FROM refunds c WHERE c.order_id = o.id AND c.status <> 'failed'))
   `;
   return rows.map((r) => ({
     id: r.id,
