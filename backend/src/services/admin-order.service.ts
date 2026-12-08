@@ -409,6 +409,11 @@ export class AdminOrderService {
         const job = await tx.delivery.findFirst({
           where: { orderId, riderId: { not: null }, status: { notIn: ['cancelled', 'delivered', 'delivery_failed'] } },
         });
+        // A Nuray rider's cash is charged to that rider: with none on the order the cash would be charged to nobody
+        // while the kitchen is paid (audit R1-03).
+        if (isCodDelivery && codCollectorOf(order) === 'rider' && !job?.riderId) {
+          throw new AppError('Assign a rider before marking this cash order delivered: the cash must be charged to someone', 409, 'RIDER_REQUIRED');
+        }
         if (job?.riderId) {
           const closed = await tx.delivery.updateMany({
             where: { id: job.id, status: job.status },
