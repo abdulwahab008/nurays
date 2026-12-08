@@ -741,13 +741,15 @@ export class OrderPlacement {
         await tx.$queryRaw`SELECT id FROM promotions WHERE id = ${usage.promotionId} FOR NO KEY UPDATE`;
         const promo = await tx.promotion.findUniqueOrThrow({ where: { id: usage.promotionId } });
         const isCode = usage.promotionId === promotionId;
-        if (isCode) {
-          const usedByUser = await tx.promotionUsage.count({
-            where: { promotionId: usage.promotionId, userId: customerId },
-          });
-          if (usedByUser >= promo.usageLimitPerUser) {
-            throw new AppError('You have already used this promotion code', 400, 'PROMO_ALREADY_USED');
-          }
+        // Codes and menu deals alike: a deal priced into the dishes before the lock may have been used up by this
+        // customer's other checkout meanwhile (audit R1-05).
+        const usedByUser = await tx.promotionUsage.count({
+          where: { promotionId: usage.promotionId, userId: customerId },
+        });
+        if (usedByUser >= promo.usageLimitPerUser) {
+          throw isCode
+            ? new AppError('You have already used this promotion code', 400, 'PROMO_ALREADY_USED')
+            : new AppError('A deal on this order has already been used by you; please try again', 400, 'PROMO_ALREADY_USED');
         }
         if (promo.usageLimitTotal != null) {
           const reserved = await tx.promotion.updateMany({
