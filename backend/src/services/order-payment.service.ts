@@ -143,12 +143,13 @@ export class OrderPayments {
       throw new AppError('Order is already marked as paid', 400, 'ALREADY_PAID');
     }
 
-    // Manual proof only makes sense for an online-transfer order that is still
-    // awaiting payment — not a cancelled/refunded order, and not COD or wallet.
+    // Manual proof only makes sense for a transfer to the kitchen that is still awaiting payment: not a
+    // cancelled/refunded order, not cash or wallet, and not an online checkout, which nobody could then confirm and
+    // the unpaid sweep would never cancel, holding its stock for ever (audit R1-07).
     if (['cancelled', 'refunded'].includes(order.orderStatus)) {
       throw new AppError('This order is no longer payable', 400, 'ORDER_NOT_PAYABLE');
     }
-    if (['cod', 'wallet'].includes(order.paymentMethod)) {
+    if (!SELLER_DIRECT_METHODS.includes(order.paymentMethod)) {
       throw new AppError('This order is not paid by manual transfer', 400, 'NOT_MANUAL_PAYMENT');
     }
 

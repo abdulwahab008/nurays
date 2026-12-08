@@ -167,6 +167,9 @@ async function main() {
   const pr5 = await Promise.all(fiveProds.map((fp) => order(onePerson.id, [{ productId: fp.id, quantity: 1 }], { promotionCode: 'PERUSER1' }).then((r: any) => Number(r.order.discountAmount), (e: any) => e.code)));
   ok('a one-per-person code cannot be used twice by racing checkouts', pr5.filter((x) => x === 10).length === 1 && (await prisma.promotionUsage.count({ where: { promotionId: perUser.id, userId: onePerson.id } })) === 1, `${pr5}`);
 
+  const farP = await mkProduct(seller.id, 10, 100);
+  ok('an order cannot be booked beyond the booking window, which would hold its stock for ever', (await code(order(cust.id, [{ productId: farP.id, quantity: 10 }], { deliverySlotDate: '2100-12-31' }))) === 'ORDER_TIMING_INVALID' && (await prisma.product.findUnique({ where: { id: farP.id } }))!.stockQuantity === 10);
+
   // ---- 11. manual payment guards ----
   const sellerRow = await prisma.seller.findUnique({ where: { id: seller.id } });
   p = await mkProduct(seller.id, 5, 100);
@@ -1329,6 +1332,9 @@ async function main() {
 
     const payC = await mkUser();
     const payP = await mkProduct(seller.id, 50, 200);
+    const trickP = await mkProduct(seller.id, 5, 200);
+    const trick: any = (await order(payC.id, [{ productId: trickP.id, quantity: 5 }], { paymentMethod: 'safepay' })).order;
+    ok('an online-checkout order cannot be reported as a transfer, which would hold its stock for ever', (await code(orderService.submitManualPayment(trick.id, payC.id, { referenceNumber: 'TID-TRICK' }))) === 'NOT_MANUAL_PAYMENT' && (await prisma.order.findUnique({ where: { id: trick.id } }))!.paymentStatus === 'pending');
     const onlineOrder: any = (await order(payC.id, [{ productId: payP.id, quantity: 2 }], { paymentMethod: 'safepay' })).order;
     const total = Number(onlineOrder.totalAmount);
     const started: any = await paymentService.processPayment(onlineOrder.id, payC.id, 'safepay');

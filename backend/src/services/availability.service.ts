@@ -11,6 +11,7 @@
 import type { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
+import { bookingRange } from '../utils/deliveryWindows';
 
 const PKT_OFFSET_MINUTES = 5 * 60;
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
@@ -292,15 +293,15 @@ export async function isAcceptingOrders(
   return { accepting: true, reason: null, code: null, nextOpenAt: null };
 }
 
-/** Validate a requested delivery slot date against pre-order/advance-booking rules. */
+/**
+ * Validate a requested delivery slot date against the days checkout offers (bookingRange). A kitchen with no limits of
+ * its own is still booked at most a week ahead: an order held for a far-off day holds its stock until then (audit R1-07).
+ */
 export function validateOrderTiming(
   seller: { preOrderOnly: boolean; advanceBookingMinDays: number | null; advanceBookingMaxDays: number | null },
   deliverySlotDate: string | undefined,
   now: Date = new Date()
 ): { valid: boolean; reason: string | null } {
-  if (!seller.preOrderOnly && seller.advanceBookingMinDays == null && seller.advanceBookingMaxDays == null) {
-    return { valid: true, reason: null };
-  }
   if (!deliverySlotDate) {
     return seller.preOrderOnly
       ? { valid: false, reason: 'This kitchen requires a future delivery date to be selected' }
@@ -315,8 +316,7 @@ export function validateOrderTiming(
   );
   const daysAhead = Math.round((requestedDay - todayUtcDay) / (24 * 60 * 60 * 1000));
 
-  const minDays = seller.advanceBookingMinDays ?? (seller.preOrderOnly ? 1 : 0);
-  const maxDays = seller.advanceBookingMaxDays ?? (seller.preOrderOnly ? 7 : Infinity);
+  const { min: minDays, max: maxDays } = bookingRange(seller);
 
   if (daysAhead < minDays) {
     return { valid: false, reason: `Orders must be placed at least ${minDays} day(s) in advance` };
