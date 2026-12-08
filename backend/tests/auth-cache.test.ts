@@ -28,7 +28,7 @@ jest.mock('../src/config/socket', () => ({
 }));
 jest.mock('../src/middleware/audit', () => ({ recordAudit: jest.fn(() => Promise.resolve()) }));
 jest.mock('../src/jobs/email.jobs', () => ({ queueVerificationEmail: jest.fn(), queuePasswordResetEmail: jest.fn(), queueEmail: jest.fn() }));
-jest.mock('../src/services/account-notice.service', () => ({ notifyPasswordChanged: jest.fn(() => Promise.resolve()) }));
+jest.mock('../src/services/account-notice.service', () => ({ notifyPasswordChanged: jest.fn(() => Promise.resolve()), notifyPhoneChanged: jest.fn(() => Promise.resolve()) }));
 jest.mock('../src/services/otp.service', () => ({ __esModule: true, default: { verifyOTP: jest.fn(async () => true) } }));
 
 import type { Request, Response } from 'express';

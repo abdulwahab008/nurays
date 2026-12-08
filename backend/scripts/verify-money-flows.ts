@@ -1021,12 +1021,24 @@ async function main() {
   // verifying the number from the signed-in account
   await authService.requestPhoneVerification(regA.user.id, phoneA);
   const vCode = await lastOtp(phoneA, 'registration');
-  ok('a wrong code does not verify', (await authService.verifyPhone(regA.user.id, phoneA, vCode === '000000' ? '111111' : '000000').then(() => 'OK', (e: any) => e.code)) === 'OTP_INVALID');
-  const vOk: any = await authService.verifyPhone(regA.user.id, phoneA, vCode);
+  ok('a wrong code does not verify', (await authService.verifyPhone(regA.user.id, phoneA, vCode === '000000' ? '111111' : '000000', PW1).then(() => 'OK', (e: any) => e.code)) === 'OTP_INVALID');
+  const vOk: any = await authService.verifyPhone(regA.user.id, phoneA, vCode, PW1);
   ok('the right code verifies the number', vOk.phoneVerified === true);
   const loginCode2 = await otpService.generateOTP(phoneA, 'login');
   ok('after verification OTP login works', (await authService.login(phoneA, loginCode2, 'otp').then(() => 'OK', (e: any) => e.code)) === 'OK');
-  ok('a code cannot be used twice', (await authService.verifyPhone(regA.user.id, phoneA, vCode).then(() => 'OK', (e: any) => e.code)) !== 'OK');
+  ok('a code cannot be used twice', (await authService.verifyPhone(regA.user.id, phoneA, vCode, PW1).then(() => 'OK', (e: any) => e.code)) !== 'OK');
+
+  // a session alone must not set the number that signs in to the account by SMS (audit R2-02)
+  const phUser: any = await reg(`ph${uniq()}@t.test`);
+  const phNew = pn();
+  await authService.requestPhoneVerification(phUser.user.id, phNew);
+  const phCode = await lastOtp(phNew, 'registration');
+  const phoneNow = async () => (await prisma.user.findUnique({ where: { id: phUser.user.id } }))!.phone;
+  ok('a signed-in session cannot set the sign-in phone without the password', (await code(authService.verifyPhone(phUser.user.id, phNew, phCode))) === 'PASSWORD_REQUIRED' && (await phoneNow()) !== phNew);
+  ok('nor with a wrong one', (await code(authService.verifyPhone(phUser.user.id, phNew, phCode, 'Wrong-Guess-Entirely-5'))) === 'INVALID_PASSWORD' && (await phoneNow()) !== phNew);
+  ok('with the password it is set, the refusals having left the code unused', (await code(authService.verifyPhone(phUser.user.id, phNew, phCode, PW1))) === 'OK' && (await phoneNow()) === phNew);
+  await new Promise((r) => setTimeout(r, 200));
+  ok('and the change is recorded', (await prisma.auditLog.count({ where: { userId: phUser.user.id, action: 'auth:PHONE_VERIFIED' } })) === 1);
 
   // squatting: an attacker registers a victim's number without proof; the real owner can claim it
   const victimPhone = pn();
@@ -1258,7 +1270,7 @@ async function main() {
   const takenPhone = pn();
   const takenUser: any = await reg(`tk${uniq()}@t.test`, takenPhone);
   await authService.requestPhoneVerification(takenUser.user.id, takenPhone);
-  await authService.verifyPhone(takenUser.user.id, takenPhone, await lastOtp(takenPhone, 'registration'));
+  await authService.verifyPhone(takenUser.user.id, takenPhone, await lastOtp(takenPhone, 'registration'), PW1);
   const preOtp = await otpService.generateOTP(takenPhone, 'registration');
   ok('hitting PHONE_EXISTS does not burn the one-time code', (await reg(`tk2${uniq()}@t.test`, takenPhone, preOtp).then(() => 'OK', (e: any) => e.code)) === 'PHONE_EXISTS' && !(await prisma.otpVerification.findFirst({ where: { phone: takenPhone, otpCode: preOtp } }))!.isVerified);
 
