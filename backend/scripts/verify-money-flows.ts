@@ -679,6 +679,27 @@ async function main() {
   ok('two cash jobs claimed at once: only the one that fits under the limit is taken', raced.filter((r) => r === 'OK').length === 1 && raced.includes('CASH_LIMIT_REACHED'), raced.join(','));
   await setCashLimit(hoRider.id, null);
 
+  // the route bonus is for two jobs carried together: paid once, dropped when the pair is broken, not doubled by claiming a job back (audit R1-06)
+  const bnUser = await mkUser('rider');
+  await prisma.rider.create({ data: { userId: bnUser.id, city: 'Lahore', verificationStatus: 'approved', status: 'active' } as any });
+  const bnJob = async () => {
+    const o: any = await orderService.createOrder(hoCust.id, { items: [{ productId: hoProd.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: hoAddr.id, paymentMethod: 'cod' } as any);
+    await prisma.order.update({ where: { id: o.id }, data: { orderStatus: 'ready' } });
+    await riderService.ensureDeliveryForOrder(o.id, 0);
+    return prisma.delivery.update({ where: { orderId: o.id }, data: { pickupLatitude: 31.47, pickupLongitude: 74.45, deliveryLatitude: 31.48, deliveryLongitude: 74.46 } });
+  };
+  const bnA = await bnJob();
+  const bnB = await bnJob();
+  const bonusOf = async (id: string) => Number((await prisma.delivery.findUnique({ where: { id } }))!.riderBonus ?? 0);
+  await riderService.claimDelivery(bnUser.id, bnA.id);
+  await riderService.claimDelivery(bnUser.id, bnB.id);
+  const pairBonus = (await bonusOf(bnA.id)) + (await bonusOf(bnB.id));
+  await riderService.releaseDelivery(bnUser.id, bnA.id);
+  const leftAlone = await bonusOf(bnB.id);
+  await riderService.claimDelivery(bnUser.id, bnA.id);
+  const reclaimed = (await bonusOf(bnA.id)) + (await bonusOf(bnB.id));
+  ok('the route bonus is paid once for a pair, dropped when the pair is broken, and not doubled by claiming a job back', pairBonus === 100 && leftAlone === 0 && reclaimed === 100, `pair=${pairBonus} alone=${leftAlone} reclaimed=${reclaimed}`);
+
   // brute force locks the code
   const bfOrder: any = await orderService.createOrder(hoCust.id, { items: [{ productId: hoProd.id, quantity: 1 }], deliveryType: 'home_delivery', deliveryAddressId: hoAddr.id, paymentMethod: 'cod' } as any);
   const { verifyHandoverCode } = require('../src/services/handover.service');

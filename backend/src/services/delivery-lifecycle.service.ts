@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import socketManager from '../config/socket';
 import { notify } from './notify.service';
 import { notificationText } from '../utils/notificationText';
+import { ACTIVE_DELIVERY_STATUSES } from '../utils/deliveryStatus';
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -51,6 +52,15 @@ export function reopenDeliveryData(previousRiderId?: string | null) {
     riderLocationAt: null,
     ...(previousRiderId ? { releasedRiderIds: { push: previousRiderId } } : {}),
   };
+}
+
+/**
+ * A route bonus is for two jobs carried together. When a rider gives one back, the job they keep is a single
+ * delivery again; claiming the other back earns the bonus once more, so it must not stay on both (audit R1-06).
+ */
+export async function dropRouteBonus(db: Tx | typeof prisma, riderId: string | null | undefined): Promise<void> {
+  if (!riderId) return;
+  await db.delivery.updateMany({ where: { riderId, status: { in: ACTIVE_DELIVERY_STATUSES }, riderBonus: { gt: 0 } }, data: { riderBonus: 0 } });
 }
 
 export function notifyDeliveryCancelled(cancelled: CancelledDelivery | null): void {
