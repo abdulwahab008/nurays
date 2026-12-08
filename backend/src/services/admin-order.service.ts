@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { realPhoneOrNull } from '../utils/otp';
 import { codCollectorOf, isCashAtDoor } from '../utils/paymentCustody';
 import { presentFile } from '../storage';
-import { cancelOpenDelivery, notifyDeliveryCancelled, reopenDeliveryData, CancelledDelivery } from './delivery-lifecycle.service';
+import { cancelOpenDelivery, dropRouteBonus, notifyDeliveryCancelled, reopenDeliveryData, CancelledDelivery } from './delivery-lifecycle.service';
 import { postDeliverySoon, takeBackDelivery } from './dispatch.service';
 import prisma from '../config/database';
 import { pageArgs } from '../utils/pagination';
@@ -645,6 +645,7 @@ export class AdminOrderService {
         where: { orderId },
         data: { ...reopenDeliveryData(previous?.riderId), deliveryNotes: null },
       });
+      await dropRouteBonus(tx, previous?.riderId);
       await tx.order.update({ where: { id: orderId }, data: { orderStatus: 'ready' } });
       await tx.orderItem.updateMany({
         where: { orderId, status: { not: 'cancelled' } },
