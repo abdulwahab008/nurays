@@ -171,6 +171,7 @@ async function main() {
     create: {
       email: 'e2e-customer@nuray.test',
       phone: '+923009990003',
+      phoneVerified: true,
       userType: 'customer',
       status: 'active',
       emailVerified: true,

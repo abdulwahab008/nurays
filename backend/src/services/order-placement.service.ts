@@ -159,6 +159,11 @@ export class OrderPlacement {
     if (!customer) {
       throw new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND');
     }
+    // A cash order is cooked and carried before anyone pays: it needs a phone its owner has proven, so fake orders
+    // cannot come from endless throwaway accounts (audit R1-08).
+    if (data.paymentMethod === 'cod' && !customer.phoneVerified) {
+      throw new AppError('Verify your phone number in your profile to pay cash on delivery.', 403, 'PHONE_VERIFICATION_REQUIRED');
+    }
 
     // Get delivery address if provided
     let deliveryAddress = null;
@@ -498,6 +503,10 @@ export class OrderPlacement {
       // order going through at full price as if no code had been typed.
       if (!promotion) throw new AppError('Invalid promotion code', 400, 'INVALID_PROMO_CODE');
       if (!promotion.isActive) throw new AppError('Promotion code is not active', 400, 'PROMO_INACTIVE');
+      // A code Nuray pays for is meant once per person, not once per account (audit R1-08).
+      if (!promotion.sellerId && !customer.phoneVerified) {
+        throw new AppError('Verify your phone number in your profile to use this code.', 403, 'PHONE_VERIFICATION_REQUIRED');
+      }
       {
         const now = new Date();
         if (now < promotion.validFrom || now > promotion.validUntil) {

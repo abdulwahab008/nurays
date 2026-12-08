@@ -73,7 +73,7 @@ async function createSellerUser(suffix: string): Promise<TestUserSession> {
   });
 
   // 2. Mark active & verified
-  dbQuery(`UPDATE users SET email_verified = true, status = 'active' WHERE email = '${email}'`);
+  dbQuery(`UPDATE users SET email_verified = true, phone_verified = true, status = 'active' WHERE email = '${email}'`);
 
   // 3. Login
   const loginResp = await postJson(ctx, '/auth/login', {
@@ -103,7 +103,7 @@ async function createCustomerUser(suffix: string): Promise<TestUserSession> {
     area: 'Askari 11',
   });
 
-  dbQuery(`UPDATE users SET email_verified = true, status = 'active' WHERE email = '${email}'`);
+  dbQuery(`UPDATE users SET email_verified = true, phone_verified = true, status = 'active' WHERE email = '${email}'`);
 
   const loginResp = await postJson(ctx, '/auth/login', {
     phoneOrEmail: email,

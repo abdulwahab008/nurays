@@ -55,6 +55,7 @@ async function createVerifiedCustomer() {
 
   const verifyResp = await postJson(ctx, '/auth/verify-email', { token });
   expect(verifyResp.status(), 'verify-email should succeed').toBe(200);
+  dbQuery(`UPDATE users SET phone_verified = true WHERE email = '${email}'`);
 
   const loginResp = await postJson(ctx, '/auth/login', {
     phoneOrEmail: email,

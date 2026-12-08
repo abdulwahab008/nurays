@@ -193,6 +193,10 @@ export class PromotionService {
     if (!promotion) {
       throw new AppError('Invalid promotion code', 400, 'INVALID_PROMO_CODE');
     }
+    // A code Nuray pays for is meant once per person, not once per account (audit R1-08): the order refuses it the same way.
+    if (!promotion.sellerId && !(await prisma.user.findUnique({ where: { id: userId }, select: { phoneVerified: true } }))?.phoneVerified) {
+      throw new AppError('Verify your phone number in your profile to use this code.', 403, 'PHONE_VERIFICATION_REQUIRED');
+    }
 
     // A seller- or product-scoped code only discounts the matching part of the cart, at the prices the order charges
     // (after the kitchen's menu deals). Scope it by the user's server cart when it has items.

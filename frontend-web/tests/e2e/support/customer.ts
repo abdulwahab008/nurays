@@ -23,7 +23,7 @@ export async function newCustomer(): Promise<Customer> {
   const api = await request.newContext();
   const email = `spec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
   await api.post(`${API_BASE}/auth/register`, { data: { email, password: CUSTOMER_PASSWORD, user_type: 'customer', full_name: 'Spec Customer' } });
-  dbQuery(`UPDATE users SET email_verified = true, status = 'active' WHERE email = '${email}'`);
+  dbQuery(`UPDATE users SET email_verified = true, phone_verified = true, status = 'active' WHERE email = '${email}'`);
   const login = await api.post(`${API_BASE}/auth/login`, { data: { phoneOrEmail: email, otpCodeOrPassword: CUSTOMER_PASSWORD, loginMethod: 'email' } });
   const body = await login.json();
   return { id: body.data?.user?.id ?? '', email, jwt: body.data?.tokens?.access_token ?? '', user: body.data?.user ?? {} };

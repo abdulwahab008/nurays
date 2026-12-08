@@ -54,7 +54,8 @@ const deepKeys = (v: any, out = new Set<string>()): Set<string> => {
 
 async function mkUser(type = 'customer') {
   const u = uniq();
-  return prisma.user.create({ data: { phone: `+92300${u.slice(-8)}`, email: `u${u}@t.test`, userType: type, ...(type === 'admin' ? { staffRole: 'admin' } : {}) } as any });
+  // A customer who has proven their phone, as every cash order and Nuray code needs.
+  return prisma.user.create({ data: { phone: `+92300${u.slice(-8)}`, phoneVerified: true, email: `u${u}@t.test`, userType: type, ...(type === 'admin' ? { staffRole: 'admin' } : {}) } as any });
 }
 async function mkSeller(opts: any = {}) {
   const user = await mkUser('seller');
@@ -175,6 +176,13 @@ async function main() {
   const dealRuns = await Promise.all(dealProds.map((dp) => order(dealBuyer.id, [{ productId: dp.id, quantity: 1 }]).then((r: any) => Number(r.order.subtotal), (e: any) => e.code)));
   ok('a once-per-customer kitchen deal goes to only one of five racing checkouts', dealRuns.filter((x) => x === 1000).length === 1 && (await prisma.promotionUsage.count({ where: { promotionId: dealPromo.id, userId: dealBuyer.id } })) === 1, `${dealRuns}`);
 
+  // a cash order and a code Nuray pays for need a phone its owner has proven (audit R1-08)
+  const unv = await prisma.user.create({ data: { phone: `+92300${uniq().slice(-8)}`, email: `unv${uniq()}@t.test`, userType: 'customer' } as any });
+  const unvP = await mkProduct(seller.id, 5, 100);
+  ok('an account with no proven phone cannot place a cash order', (await code(order(unv.id, [{ productId: unvP.id, quantity: 1 }], { paymentMethod: 'cod' }))) === 'PHONE_VERIFICATION_REQUIRED' && (await prisma.product.findUnique({ where: { id: unvP.id } }))!.stockQuantity === 5);
+  ok('nor use a code Nuray pays for, even paying another way', (await code(order(unv.id, [{ productId: unvP.id, quantity: 1 }], { paymentMethod: 'bank', promotionCode: 'PERUSER1' }))) === 'PHONE_VERIFICATION_REQUIRED');
+  ok('and applying such a code in the tray says so too', (await code(require('../src/services/promotion.service').default.validatePromotionCode(unv.id, 'PERUSER1', 500))) === 'PHONE_VERIFICATION_REQUIRED');
+  ok('it can still pay by transfer without a code', (await code(order(unv.id, [{ productId: unvP.id, quantity: 1 }], { paymentMethod: 'bank' }))) === 'OK');
   const farP = await mkProduct(seller.id, 10, 100);
   ok('an order cannot be booked beyond the booking window, which would hold its stock for ever', (await code(order(cust.id, [{ productId: farP.id, quantity: 10 }], { deliverySlotDate: '2100-12-31' }))) === 'ORDER_TIMING_INVALID' && (await prisma.product.findUnique({ where: { id: farP.id } }))!.stockQuantity === 10);
 

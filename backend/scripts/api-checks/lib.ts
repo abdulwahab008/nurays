@@ -106,7 +106,7 @@ export async function login(email: string, password = PASSWORD): Promise<{ acces
   return { access: r.body.data.tokens.access_token, refresh: r.body.data.tokens.refresh_token };
 }
 
-/** A person with a verified e-mail and the shared password, signed in. Staff get `staffRole` (default 'admin'). */
+/** A person with a verified e-mail and phone and the shared password, signed in. Staff get `staffRole` (default 'admin'). */
 export async function makeUser(type: UserType, opts: { staffRole?: 'admin' | 'super_admin' | 'support'; fullName?: string } = {}): Promise<Actor> {
   const n = unique();
   const email = `chk.${type}.${n}@nuray.test`;
@@ -118,6 +118,7 @@ export async function makeUser(type: UserType, opts: { staffRole?: 'admin' | 'su
       userType: type,
       ...(type === 'admin' ? { staffRole: opts.staffRole ?? 'admin' } : {}),
       emailVerified: true,
+      phoneVerified: true,
       status: 'active',
       profile: { create: { fullName: opts.fullName ?? `Check ${type} ${n}` } },
     } as any,
