@@ -19,7 +19,7 @@ import { notificationText } from '../utils/notificationText';
  * Every checkout session (Safepay "tracker") is recorded in payment_attempts with what it pays
  * for and its amount, which Safepay fixes when the session starts. A session is settled
  * exactly once, by whichever confirmation arrives first: the customer's signed return from
- * Safepay, a verified webhook, or (when neither came) Safepay's own record, asked before the
+ * Safepay (once Safepay itself says the money was taken), a verified webhook, or (when neither came) Safepay's own record, asked before the
  * session is closed or its order cancelled as unpaid (reconcileAttempt). Since the session's amount and purpose come from our own
  * record, a confirmation can never be applied to a different order or amount.
  */
@@ -350,26 +350,30 @@ const PAID_TRACKER_STATES = ['TRACKER_ENDED', 'TRACKER_PAID'];
 
 export type ReconcileOutcome = 'paid' | 'unpaid' | 'unknown';
 
+/** Where Safepay says a session stands: 'unknown' when it cannot be asked. */
+export async function trackerState(tracker: string): Promise<ReconcileOutcome> {
+  if (!safepayGateway.isConfigured()) {
+    logger.warn({ tracker }, 'A payment cannot be checked: Safepay is not configured');
+    return 'unknown';
+  }
+  try {
+    const { state } = await fetchSafepayPayment(tracker);
+    return PAID_TRACKER_STATES.includes(state) ? 'paid' : 'unpaid';
+  } catch (err) {
+    logger.warn({ err, tracker }, 'Safepay could not be asked about a payment');
+    return 'unknown';
+  }
+}
+
 /**
  * A session nobody confirmed (the customer never came back and the webhook was lost): ask Safepay where it stands, and
  * settle it if the money was taken, so a lost confirmation never loses a customer's payment. 'unknown' when Safepay
  * cannot be asked: the caller keeps the session and its order as they are and asks again next time.
  */
 export async function reconcileAttempt(tracker: string): Promise<ReconcileOutcome> {
-  if (!safepayGateway.isConfigured()) {
-    logger.warn({ tracker }, 'An unconfirmed online payment cannot be checked: Safepay is not configured');
-    return 'unknown';
-  }
-  let state: string;
-  try {
-    ({ state } = await fetchSafepayPayment(tracker));
-  } catch (err) {
-    logger.warn({ err, tracker }, 'Safepay could not be asked about an unconfirmed payment; asking again next time');
-    return 'unknown';
-  }
-  if (!PAID_TRACKER_STATES.includes(state)) return 'unpaid';
-  await settleAttempt(tracker, 'lookup');
-  return 'paid';
+  const state = await trackerState(tracker);
+  if (state === 'paid') await settleAttempt(tracker, 'lookup');
+  return state;
 }
 
 /** Before an online order is cancelled as unpaid: true when Safepay says none of its open sessions took money. */

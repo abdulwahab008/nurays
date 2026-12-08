@@ -5,6 +5,7 @@ import { AppError } from '../middleware/errorHandler';
 import { verifySafepayReturn, verifySafepayWebhook } from '../gateways/safepay.gateway';
 import {
   settleAttempt,
+  trackerState,
   landingUrlFor,
   attemptByTracker,
   successfulTrackerFromWebhook,
@@ -65,7 +66,9 @@ export const topUpWallet = async (req: Request, res: Response) => {
 /**
  * Where Safepay sends the customer after paying: a form POST of { tracker, sig, reference,
  * order_id } (also accepted as a query string). Public: it is authenticated by the signature
- * (HMAC-SHA256 of the tracker with our secret key). The payment is settled here and the
+ * (HMAC-SHA256 of the tracker with our secret key). The signature only proves Safepay sent the
+ * customer back, not that the money was taken, so Safepay is asked first: the payment is settled
+ * here only when it says paid; otherwise the webhook or the sweep settles it later. Either way the
  * customer is redirected to the right page of the web app.
  */
 export const safepayReturn = async (req: Request, res: Response) => {
@@ -85,6 +88,14 @@ export const safepayReturn = async (req: Request, res: Response) => {
     );
   }
   try {
+    if ((await trackerState(tracker)) !== 'paid') {
+      logEvent('payment.failed', { via: 'return', reason: 'not_paid_at_safepay' });
+      const attempt = await attemptByTracker(tracker);
+      return res.redirect(
+        303,
+        landingUrlFor({ outcome: 'unknown', purpose: attempt?.purpose as 'order' | 'wallet_topup' | undefined, orderId: attempt?.orderId }, false)
+      );
+    }
     const result = await settleAttempt(tracker, 'return', reference);
     return res.redirect(303, landingUrlFor(result, result.outcome !== 'unknown'));
   } catch (err) {

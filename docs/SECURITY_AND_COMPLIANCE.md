@@ -175,6 +175,9 @@ Full flows are in [PAYMENT_GATEWAY_INTEGRATION.md](PAYMENT_GATEWAY_INTEGRATION.m
 - **Safepay return and webhook are signed.** The customer's return is accepted only with a valid HMAC-SHA256 of the
   tracker using the secret key; the webhook only with a valid `X-SFPY-SIGNATURE` (HMAC-SHA512 of the event data
   using the webhook secret). Both use constant-time comparison; an invalid webhook gets 401 and is logged.
+- **A signed return is not proof of payment.** Before the return settles anything, Safepay is asked where the
+  session stands; only a paid state settles it. Otherwise the customer is told the payment is not confirmed yet, and
+  the webhook or the unpaid-order sweep settles it.
 - **Amount and purpose come from our own record.** Each checkout session is stored (`PaymentAttempt`) with its
   order and amount before the customer is sent to Safepay. A confirmation can only settle that session, once
   (row lock), so it cannot be replayed onto another order or amount. A payment smaller than the order total, or for
