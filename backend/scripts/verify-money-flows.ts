@@ -963,6 +963,22 @@ async function main() {
   const allocs = await prisma.hubBatchAllocation.findMany({ where: { orderId: ho1.id } });
   ok('the batches an order took from are recorded', allocs.length === 2 && allocs.reduce((a, x) => a + x.quantity, 0) === 7);
 
+  // a kitchen that delivers itself but also has hub stock: one delivery decision for its part of the order, whatever the order of the lines (audit R1-04)
+  const mixS = await mkSeller({ deliveryProvider: 'self', deliveryFeeType: 'fixed', deliveryFeeFixed: 150, latitude: 31.47, longitude: 74.45 });
+  const mixHub = await prisma.hubCenter.create({ data: { name: 'H' + uniq(), code: 'H' + uniq(), city: 'Lahore', area: 'A', address: 'x', latitude: 31.475, longitude: 74.455, capacityCubicFeet: 100 } as any });
+  const mixOwn = await mkProduct(mixS.id, 10, 500);
+  const mixHubP = await prisma.product.create({ data: { sellerId: mixS.id, name: 'HP' + uniq(), slug: 'hp-' + uniq(), price: 400, unit: 'pc', stockQuantity: 100, stockType: 'hub', approvalStatus: 'approved', isActive: true, images: { create: { imageUrl: '/uploads/products/check-dish.webp', isPrimary: true } } } as any });
+  await hubService.recordBatchIntake({ hubId: mixHub.id, productId: mixHubP.id, quantity: 10, batchNumber: 'MIX', expiryDate: new Date(Date.now() + 30 * DAY), measuredTemperatureCelsius: -20 });
+  const mixC = await mkUser();
+  const mixAddr = await prisma.userAddress.create({ data: { userId: mixC.id, addressLine1: 'House 4 Street', area: 'X', city: 'Lahore', latitude: 31.4728, longitude: 74.4538 } });
+  const ownLine = { productId: mixOwn.id, quantity: 1 };
+  const hubLine = { productId: mixHubP.id, quantity: 1, stockType: 'hub', hubId: mixHub.id };
+  const mixOrder = (items: any[]) => orderService.createOrder(mixC.id, { items, deliveryType: 'home_delivery', deliveryAddressId: mixAddr.id, paymentMethod: 'cod' } as any) as Promise<any>;
+  const ownFirst = await mixOrder([ownLine, hubLine]);
+  const hubFirst = await mixOrder([hubLine, ownLine]);
+  const shape = (o: any) => `fee=${Number(o.deliveryFee)} total=${Number(o.totalAmount)} by=${o.deliveryProvider}`;
+  ok('own dish and hub dish from one kitchen cost the same in either order, delivered by Nuray', shape(ownFirst) === shape(hubFirst) && ownFirst.deliveryProvider === 'platform', `${shape(ownFirst)} | ${shape(hubFirst)}`);
+
   // shortage: more than all sellable stock (CONC has 50, B 3 => 53 left) -> refused, nothing taken
   const before = (await prisma.hubInventory.findMany({ where: { hubId: hub.id }, orderBy: { batchNumber: 'asc' } })).map((b) => `${b.batchNumber}:${b.quantity}`).join();
   const shortage = await hubOrder(60).then(() => 'OK', (e: any) => e.code);
