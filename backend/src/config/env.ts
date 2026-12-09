@@ -23,6 +23,14 @@ export function runtimeMode(env: NodeJS.ProcessEnv = process.env): RuntimeMode {
 
 export const isProduction = (env: NodeJS.ProcessEnv = process.env) => runtimeMode(env) === 'production';
 
+/**
+ * Test runs still see backend/.env (Prisma's client loads it), so they would queue jobs on the developer's Redis, where
+ * the dev worker mails them through the real mail login. In test mode REDIS_URL and the mail settings are ignored
+ * unless TEST_USE_REAL_SERVICES=true.
+ */
+export const testIsolated = (env: NodeJS.ProcessEnv = process.env) =>
+  runtimeMode(env) === 'test' && env.TEST_USE_REAL_SERVICES !== 'true';
+
 // Values copied from the example file or docs; never acceptable as a real secret.
 const PLACEHOLDER_SECRETS = [
   'your-super-secret-key-change-in-production',
@@ -47,6 +55,7 @@ export function smsProvider(env: NodeJS.ProcessEnv = process.env): SmsProvider {
 }
 
 export function emailProvider(env: NodeJS.ProcessEnv = process.env): EmailProvider {
+  if (testIsolated(env)) return 'console';
   const service = (env.EMAIL_SERVICE || '').trim().toLowerCase();
   if (service === 'gmail') return 'gmail';
   // Explicitly nothing sent (CI, offline development); production still refuses to start without gmail or smtp.

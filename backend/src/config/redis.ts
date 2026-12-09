@@ -1,5 +1,6 @@
 import Redis, { RedisOptions } from 'ioredis';
 import { logger } from '../utils/logger';
+import { testIsolated } from './env';
 
 /**
  * Redis is what lets several app instances act as one: shared rate-limit counters, live
@@ -8,6 +9,7 @@ import { logger } from '../utils/logger';
  * back to this process alone: in-memory limits, local-only live updates, in-process jobs.
  */
 export function redisUrl(): string | null {
+  if (testIsolated()) return null;
   return process.env.REDIS_URL?.trim() || null;
 }
 
