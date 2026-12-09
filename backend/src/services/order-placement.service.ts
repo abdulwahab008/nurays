@@ -7,7 +7,7 @@ import { AppError } from '../middleware/errorHandler';
 import realtimeOrderService from './realtime-order.service';
 import { SELLER_COMMUNITY_DELIVERY_SELECT } from '../utils/sellerDeliverySelect';
 import { communityService } from './community.service';
-import { eligibleSubtotalForPromotion, isItemEligibleForPromotion, promotionAlreadyApplied } from './promotion.service';
+import { eligibleSubtotalForPromotion, isItemEligibleForPromotion, promotionAlreadyApplied, usesBy } from './promotion.service';
 import { priceOrder } from '../utils/pricing';
 import { codeDiscount, priceLines, shareCodeDiscount, splitDeliveryFees, type KitchenDeliveryFee } from '../utils/orderPricing';
 import { allocateHubStock } from './hub-allocation.service';
@@ -515,7 +515,7 @@ export class OrderPlacement {
         if (promotion.usageLimitTotal && promotion.usedCount >= promotion.usageLimitTotal) {
           throw new AppError('Promotion code usage limit reached', 400, 'PROMO_LIMIT_REACHED');
         }
-        const usedByUser = await prisma.promotionUsage.count({ where: { promotionId: promotion.id, userId: customerId } });
+        const usedByUser = await prisma.promotionUsage.count({ where: { promotionId: promotion.id, ...usesBy(customer) } });
         if (usedByUser >= promotion.usageLimitPerUser) {
           throw new AppError('You have already used this promotion code', 400, 'PROMO_ALREADY_USED');
         }
@@ -755,7 +755,7 @@ export class OrderPlacement {
         // Codes and menu deals alike: a deal priced into the dishes before the lock may have been used up by this
         // customer's other checkout meanwhile (audit R1-05).
         const usedByUser = await tx.promotionUsage.count({
-          where: { promotionId: usage.promotionId, userId: customerId },
+          where: { promotionId: usage.promotionId, ...usesBy(customer) },
         });
         if (usedByUser >= promo.usageLimitPerUser) {
           throw isCode
@@ -784,6 +784,7 @@ export class OrderPlacement {
           data: {
             promotionId: usage.promotionId,
             userId: customerId,
+            phone: customer.phoneVerified ? customer.phone : null,
             orderId: newOrder.id,
             discountApplied: usage.discountApplied,
           },

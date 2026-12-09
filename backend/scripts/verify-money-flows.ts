@@ -169,6 +169,23 @@ async function main() {
   const fiveProds = await Promise.all([1, 2, 3, 4, 5].map(() => mkProduct(seller.id, 20, 100)));
   const pr5 = await Promise.all(fiveProds.map((fp) => order(onePerson.id, [{ productId: fp.id, quantity: 1 }], { promotionCode: 'PERUSER1' }).then((r: any) => Number(r.order.discountAmount), (e: any) => e.code)));
   ok('a one-per-person code cannot be used twice by racing checkouts', pr5.filter((x) => x === 10).length === 1 && (await prisma.promotionUsage.count({ where: { promotionId: perUser.id, userId: onePerson.id } })) === 1, `${pr5}`);
+  // ...nor by moving the proven phone that used it to a second account (audit R1-08)
+  const proveNumber = async (userId: string, phone: string) => {
+    await authService.requestPhoneVerification(userId, phone);
+    const otp = (await prisma.otpVerification.findFirst({ where: { phone, purpose: 'registration', isVerified: false }, orderBy: { createdAt: 'desc' } }))!.otpCode;
+    await authService.verifyPhone(userId, phone, otp);
+  };
+  const sharedPhone = '+92301' + uniq().slice(-7);
+  const [firstAccount, secondAccount] = await Promise.all([mkUser(), mkUser()]);
+  const movedP = await mkProduct(seller.id, 5, 100);
+  await proveNumber(firstAccount.id, sharedPhone);
+  const firstUse = await order(firstAccount.id, [{ productId: movedP.id, quantity: 1 }], { promotionCode: 'PERUSER1' }).then((r: any) => Number(r.order.discountAmount));
+  await proveNumber(firstAccount.id, '+92301' + uniq().slice(-7));
+  await proveNumber(secondAccount.id, sharedPhone);
+  ok('a second account on the same proven phone is told the code is used',
+    firstUse === 10 && (await code(require('../src/services/promotion.service').default.validatePromotionCode(secondAccount.id, 'PERUSER1', 500))) === 'PROMO_ALREADY_USED');
+  ok('and gets no second use of it', (await code(order(secondAccount.id, [{ productId: movedP.id, quantity: 1 }], { promotionCode: 'PERUSER1' }))) === 'PROMO_ALREADY_USED' &&
+    (await prisma.promotionUsage.count({ where: { promotionId: perUser.id, phone: sharedPhone } })) === 1);
   const dealSeller = await mkSeller();
   const dealPromo = await prisma.promotion.create({ data: { sellerId: dealSeller.id, code: 'DEALONE' + uniq(), name: 'half, once each', discountType: 'percentage', discountValue: 50, validFrom: new Date(Date.now() - 1e6), validUntil: new Date(Date.now() + 1e9), usageLimitPerUser: 1 } as any });
   const dealBuyer = await mkUser();

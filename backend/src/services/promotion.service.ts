@@ -88,6 +88,19 @@ export async function releasePromotionUsage(
   }
 }
 
+/**
+ * Whose uses count against a promotion's per-customer limit: the account's, and every use made with its phone once the
+ * owner has proven it (audit R1-08). A proven number can move to another account (a change of number, a deleted
+ * account); its uses move with it.
+ */
+export const usesBy = (customer: { id: string; phone: string; phoneVerified: boolean }): Prisma.PromotionUsageWhereInput =>
+  customer.phoneVerified ? { OR: [{ userId: customer.id }, { phone: customer.phone }] } : { userId: customer.id };
+
+async function usesByUser(userId: string): Promise<Prisma.PromotionUsageWhereInput> {
+  const customer = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, phone: true, phoneVerified: true } });
+  return customer ? usesBy(customer) : { userId };
+}
+
 export class PromotionService {
   /** Is this promotion in scope for the product at all (seller + product-scope match)? */
   private isInPromotionScope(
@@ -145,7 +158,7 @@ export class PromotionService {
     const promotionIds = promotions.map((p) => p.id);
     const userUsageRows = await prisma.promotionUsage.groupBy({
       by: ['promotionId'],
-      where: { promotionId: { in: promotionIds }, userId: customerId },
+      where: { promotionId: { in: promotionIds }, ...(await usesByUser(customerId)) },
       _count: { _all: true },
     });
     const userUsageCount = new Map(userUsageRows.map((r) => [r.promotionId, r._count._all]));
@@ -259,10 +272,7 @@ export class PromotionService {
 
     // Check per-user usage limit
     const userUsage = await prisma.promotionUsage.count({
-      where: {
-        promotionId: promotion.id,
-        userId,
-      },
+      where: { promotionId: promotion.id, ...(await usesByUser(userId)) },
     });
 
     if (userUsage >= promotion.usageLimitPerUser) {
@@ -323,7 +333,7 @@ export class PromotionService {
         ? (
             await prisma.promotionUsage.groupBy({
               by: ['promotionId'],
-              where: { userId, promotionId: { in: availablePromotions.map((p) => p.id) } },
+              where: { ...(await usesByUser(userId)), promotionId: { in: availablePromotions.map((p) => p.id) } },
               _count: { _all: true },
             })
           ).map((r) => [r.promotionId, r._count._all] as [string, number])
@@ -499,7 +509,7 @@ export class PromotionService {
     if (userId && promotions.length) {
       const rows = await prisma.promotionUsage.groupBy({
         by: ['promotionId'],
-        where: { promotionId: { in: promotions.map((p) => p.id) }, userId },
+        where: { promotionId: { in: promotions.map((p) => p.id) }, ...(await usesByUser(userId)) },
         _count: { _all: true },
       });
       for (const r of rows) userUsageCount.set(r.promotionId, r._count._all);
