@@ -25,6 +25,8 @@ export interface LocationMapProps {
   draggable?: boolean;
   /** No pin or radius until a place is picked (markerPosition null): a pin at the default centre would look like a choice. */
   hidePinUntilPicked?: boolean;
+  /** The map's own "Detect my location" button; off where the form around it already has one. */
+  showLocate?: boolean;
 }
 
 const PAKISTAN_CITIES = [
@@ -44,6 +46,7 @@ function LocationMapInner({
   height = '320px',
   draggable = true,
   hidePinUntilPicked = false,
+  showLocate = true,
 }: LocationMapProps) {
   const t = useT(accountMessages);
   const tc = useT(commonMessages);
@@ -345,7 +348,7 @@ L.tileLayer(MAP_TILE_URL, { attribution: MAP_ATTRIBUTION, maxZoom: MAP_MAX_ZOOM 
               </button>
             ))}
           </div>
-          <Button
+          {showLocate && <Button
             type="button"
             variant="ghost"
             size="sm"
@@ -355,7 +358,7 @@ L.tileLayer(MAP_TILE_URL, { attribution: MAP_ATTRIBUTION, maxZoom: MAP_MAX_ZOOM 
           >
             {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Navigation className="w-4 h-4" />}
             {t('detectMyLocation')}
-          </Button>
+          </Button>}
         </div>
       </div>
 

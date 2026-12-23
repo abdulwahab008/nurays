@@ -40,7 +40,7 @@ interface TestUserSession {
 
 function productOf(kitchen: string): string {
   return dbQuery(
-    `SELECT p.id FROM products p JOIN sellers s ON s.id = p.seller_id WHERE s.business_name = '${kitchen.replace(/'/g, "''")}' AND p.is_active AND p.approval_status = 'approved' AND p.stock_quantity >= 5 ORDER BY p.created_at LIMIT 1`,
+    `SELECT p.id FROM products p JOIN sellers s ON s.id = p.seller_id WHERE s.business_name = '${kitchen.replace(/'/g, "''")}' AND p.is_active AND p.approval_status = 'approved' AND p.stock_type = 'direct' AND p.stock_quantity >= 5 ORDER BY p.created_at LIMIT 1`,
   );
 }
 
@@ -55,6 +55,7 @@ async function createVerifiedCustomer(): Promise<TestUserSession> {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: 'Sara Khan',
     city: 'Karachi',
     area: 'Askari 11',
@@ -158,7 +159,7 @@ test.describe('Buyer Hyperlocal Workflow & Operations', () => {
     await addBtn2.click();
 
     // The CartConflictModal should appear!
-    const modalHeading = page.getByRole('heading', { name: 'Start an order from a new kitchen?' });
+    const modalHeading = page.getByRole('heading', { name: 'Start a new tray?' });
     await expect(modalHeading).toBeVisible({ timeout: 8000 });
 
     // Capture screenshot of the Cart Conflict Dialog
@@ -166,7 +167,7 @@ test.describe('Buyer Hyperlocal Workflow & Operations', () => {
       path: path.join(ARTIFACT_SCREENSHOT_DIR, 'buyer_03_cart_conflict_modal.png'),
     });
 
-    const confirmClearBtn = page.getByRole('button', { name: 'Clear tray and add dish' });
+    const confirmClearBtn = page.getByRole('button', { name: 'Empty tray and add' });
     await expect(confirmClearBtn).toBeVisible();
     await confirmClearBtn.click();
     await page.waitForTimeout(1500);
@@ -241,6 +242,11 @@ test.describe('Buyer Hyperlocal Workflow & Operations', () => {
     const url = page.url();
     const match = url.match(/\/orders\/([a-f0-9-]+)/);
     if (match) placedOrderId = match[1];
+
+    // Nothing is paid before the kitchen accepts; its account shows once it has.
+    await expect(page.getByText("Waiting for Saima's Craft Kitchen to accept")).toBeVisible({ timeout: 8000 });
+    dbQuery(`UPDATE orders SET order_status = 'confirmed' WHERE id = '${placedOrderId}'`);
+    await page.reload();
 
     // Verify Manual Payment Card is visible with payment details
     await expect(page.getByText("Pay Directly to Saima's Craft Kitchen")).toBeVisible({ timeout: 8000 });

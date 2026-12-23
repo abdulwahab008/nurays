@@ -68,6 +68,9 @@ export interface DeliveryEstimate {
   freeDeliveryThreshold?: number | null;
   /** The amount of dishes those rules were checked against: after the kitchen's own deals, before a voucher code. */
   deliverySubtotal?: number;
+  /** How long an order placed now takes to arrive, in minutes, as the kitchen's card shows it. */
+  estimatedMinMinutes?: number | null;
+  estimatedMaxMinutes?: number | null;
 }
 
 export const cartService = {

@@ -216,8 +216,8 @@ port 3001.
 cd backend && npm run db:migrate && npm run seed:e2e && npm run dev
 # terminal 2
 cd frontend-web && npx playwright install chromium
-npm run test:e2e                                  # all specs
-npx playwright test tests/e2e/smoke.spec.ts       # what CI runs
+npm run test:e2e                                  # all specs, as CI runs them
+npx playwright test tests/e2e/smoke.spec.ts       # one spec
 npm run test:e2e:ui                               # interactive runner
 ```
 
@@ -232,6 +232,7 @@ URL, used to read the email-verification token because there is no mailbox; the 
 | `account-closure.spec.ts` | signing out from the profile page lands on the home page, not the sign-in page; closing the account asks for the exact word DELETE, then the password (a wrong one leaves the account open) and ends on the home page signed out | `E2E_DB_URL` |
 | `load-failures.spec.ts` | eight customer pages (dashboard, tray, orders, profile, saved addresses, wallet, notifications, favourites) show the "could not load" block with Try again when the API answers 500, cannot be reached or answers with a proxy's web page, and say nothing else about the data they could not read (no "currently empty", no "0 unread"); Try again loads the page once the API answers; six kitchen pages (settings, delivery, dishes, promotions, analytics, notifications) do the same and offer no form and no counters | `E2E_DB_URL` |
 | `smoke.spec.ts` | landing page and links, `/products` lists items, product page, `/login` (OTP + Email tabs, Google), `/register` role choices, `/checkout` redirects to login, no console errors, API health | `seed:e2e` |
+| `checkout.spec.ts` | checkout in the browser: a dish into the tray, a new address added from checkout and chosen on return, the map's late answer not replacing typed text, the arrival time, a cash order placed with the button; Tab stays inside an open dialog and focus returns to what opened it | `seed:e2e` (fixed product id), `E2E_DB_URL` |
 | `purchase.spec.ts` | API register, verify, login, address, cart, COD order; UI login and order list; add to cart | `seed:e2e` (fixed product id), `E2E_DB_URL` |
 | `ideal-flow.spec.ts` | login redirects for customer, seller, rider and admin; one full order through kitchen, rider, PIN handover and ledger | runs `backend/scripts/seed-ideal-flow-users.ts` itself |
 | `buyer-community-workflow.spec.ts`, `buyer-complete-spec-audit.spec.ts`, `customer-all-tabs.spec.ts` | customer screens: community discovery, cart conflicts, favourites, manual payment with TID, chat, reviews, tracking, notifications, addresses | seeded kitchens, `E2E_DB_URL` |
@@ -241,8 +242,7 @@ URL, used to read the email-verification token because there is no mailbox; the 
 
 Limitations to know about:
 
-- CI runs only `smoke.spec.ts`. The other specs are run by hand and some were written against earlier screens; a
-  failure there may be a stale test rather than a bug. Check the screen before "fixing" the app.
+- CI runs every spec on a freshly seeded database. Run them on one too: data left by the API checks can fail them.
 - Several specs log in with the demo accounts created by `seed-ideal-flow-users.ts` (see
   [ACCOUNT_CREDENTIALS.md](ACCOUNT_CREDENTIALS.md)), not by `seed:e2e`.
 - Specs cover English only. Urdu and RTL are checked by hand.

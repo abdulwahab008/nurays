@@ -11,8 +11,8 @@ import { type Actor, acceptOrder, claimJob, deepKeys, makeAddress, makeKitchen, 
 const PIN = { latitude: 24.861973, longitude: 67.073189 }; // Karachi
 const POSTCODE = '75599';
 const PRIVATE_KEYS = ['latitude', 'longitude', 'postalCode', 'userId', 'customerId', 'idempotencyKey', 'paymentTransactionId', 'handoverCode', 'deliveryAddressSnapshot', 'deliveryAddressId', 'hubId', 'changedBy'];
-/** The private keys a customer's own answer must still have: the pin, the postcode, their account id, the handover code, the address copy. */
-const CORE_KEYS = ['latitude', 'longitude', 'postalCode', 'customerId', 'handoverCode', 'deliveryAddressSnapshot'];
+/** The private keys a customer's own answer must still have: the pin, the postcode, their account id, the handover code. */
+const CORE_KEYS = ['latitude', 'longitude', 'postalCode', 'customerId', 'handoverCode'];
 const found = (value: unknown, keys: string[]) => keys.filter((k) => deepKeys(value).has(k));
 const text = (value: unknown) => JSON.stringify(value);
 

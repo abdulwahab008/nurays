@@ -17,6 +17,10 @@ import { commonMessages } from '@/lib/i18n/messages/common';
 import { accountMessages } from '@/lib/i18n/messages/account';
 import { CITIES } from '@/lib/cities';
 import { reverseGeocode, GeocodedPlace } from '@/lib/geocode';
+import { useCommunityStore } from '@/lib/store/community-store';
+
+/** Where the map opens when no area has been chosen: the city Nuray is live in. */
+const LAHORE = { lat: 31.5204, lng: 74.3587 };
 
 function MapLoading() {
   const t = useT(accountMessages);
@@ -93,22 +97,26 @@ const getAreasForCity = (city: string): string[] => {
 /**
  * The address form with what the map said about a pin filled in; whatever it did not say stays as the person had it.
  * The postal code belongs to the pin, so a new answer replaces it, blank when the map gave none.
+ * The answer can take seconds: `asked` is the form when the map was asked, and a box typed in since then is left alone.
  */
 function withPlace<T extends { city: string; area: string; addressLine1: string; houseNumber: string; postalCode: string; latitude: string; longitude: string }>(
   form: T,
+  asked: T,
   place: GeocodedPlace,
   lat: number,
   lng: number
 ): T {
+  const fill = (box: 'city' | 'area' | 'addressLine1' | 'houseNumber', found: string | undefined) =>
+    form[box] === asked[box] && found ? found : form[box];
   return {
     ...form,
     latitude: lat.toString(),
     longitude: lng.toString(),
-    city: place.city || form.city,
-    area: place.area || form.area,
-    addressLine1: place.street || form.addressLine1,
-    houseNumber: place.houseNumber || form.houseNumber,
-    postalCode: place.fromService ? place.postalCode : form.postalCode,
+    city: fill('city', place.city),
+    area: fill('area', place.area),
+    addressLine1: fill('addressLine1', place.street),
+    houseNumber: fill('houseNumber', place.houseNumber),
+    postalCode: place.fromService && form.postalCode === asked.postalCode ? place.postalCode : form.postalCode,
   };
 }
 
@@ -132,7 +140,11 @@ export default function AddressesPage() {
   const [editingAddress, setEditingAddress] = useState<Address | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [detectingLocation, setDetectingLocation] = useState(false);
-  const [mapCoords, setMapCoords] = useState({ lat: 24.8607, lng: 67.0011 }); // Karachi default
+  // The map opens on the area the person chose to shop in; the pin is still theirs to place.
+  const { community } = useCommunityStore(useShallow((s) => ({ community: s.selectedCommunity })));
+  const [pickedCoords, setMapCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const areaCentre = community && { lat: Number(community.centerLatitude), lng: Number(community.centerLongitude) };
+  const mapCoords = pickedCoords ?? areaCentre ?? LAHORE;
   const [searchSuggestions, setSearchSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [pinMissing, setPinMissing] = useState(false);
@@ -155,7 +167,18 @@ export default function AddressesPage() {
     latitude: '',
     longitude: '',
   });
+  // The form as it is now, for the map's answers, which come back later.
+  const formRef = useRef(formData);
+  useEffect(() => {
+    formRef.current = formData;
+  }, [formData]);
 
+  // The area can arrive after the form has opened (it is read from the saved address): fill the two boxes then, if still untouched.
+  useEffect(() => {
+    if (!community || !showAddForm || editingAddress) return;
+    setFormData((prev) => (prev.city || prev.area || prev.latitude ? prev : { ...prev, city: community.city ?? '', area: community.name ?? '' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the area arrives, not when a box is emptied or the form opens
+  }, [community]);
 
   const handleEditAddress = (address: Address) => {
     const typeId = addressTypes.find(a => a.label.toLowerCase() === address.label?.toLowerCase())?.id || 'other';
@@ -172,6 +195,7 @@ export default function AddressesPage() {
       latitude: address.coordinates ? String(address.coordinates.latitude) : '',
       longitude: address.coordinates ? String(address.coordinates.longitude) : '',
     });
+    setMapCoords(null);
     setEditingAddress(address);
     setShowAddForm(true);
   };
@@ -179,7 +203,8 @@ export default function AddressesPage() {
   /** A fresh form; the first address someone saves is their default, so checkout picks it. */
   const openNewForm = (isFirst = addresses.length === 0) => {
     resetForm();
-    setFormData((prev) => ({ ...prev, isDefault: isFirst }));
+    setMapCoords(null);
+    setFormData((prev) => ({ ...prev, isDefault: isFirst, city: community?.city ?? '', area: community?.name ?? '' }));
     setShowMap(true);
     setShowAddForm(true);
   };
@@ -260,8 +285,9 @@ export default function AddressesPage() {
         setMapCoords({ lat: latitude, lng: longitude });
         
         // What the map says is at the pin; with no answer, the city the pin itself is in (or nothing)
+        const asked = formRef.current;
         const place = await reverseGeocode(latitude, longitude);
-        setFormData((prev) => withPlace(prev, place, latitude, longitude));
+        setFormData((prev) => withPlace(prev, asked, place, latitude, longitude));
         setPinMissing(false);
         if (place.fromService) {
           showToast(place.city ? t('locationDetectedCity', { city: place.city }) : t('locationDetectedFill'), 'success');
@@ -340,16 +366,21 @@ export default function AddressesPage() {
           : {}),
       };
 
+      let savedId = editingAddress?.id;
       if (editingAddress) {
         await userProfileService.updateAddress(editingAddress.id, addressData);
         showToast(t('addressUpdated'), 'success');
       } else {
-        await userProfileService.addAddress(addressData);
+        savedId = (await userProfileService.addAddress(addressData)).data?.id;
         showToast(t('addressAdded'), 'success');
       }
 
       if (nextPath) {
-        router.replace(nextPath);
+        // Checkout is told which address this was, so it is the one the order goes to.
+        const [path, search] = nextPath.split('?');
+        const query = new URLSearchParams(search);
+        if (savedId) query.set('address', savedId);
+        router.replace(query.size ? `${path}?${query}` : path);
         return;
       }
       resetForm();
@@ -493,6 +524,9 @@ export default function AddressesPage() {
               <div className="mb-6">
                 <LocationMap
                   center={mapCoords}
+                  zoom={pickedCoords || areaCentre ? 15 : 13}
+                  hidePinUntilPicked
+                  showLocate={false}
                   markerPosition={formData.latitude ? { lat: parseFloat(formData.latitude), lng: parseFloat(formData.longitude) } : null}
                   onLocationSelect={async (coords) => {
                     setFormData(prev => ({
@@ -503,8 +537,9 @@ export default function AddressesPage() {
                     setPinMissing(false);
                     setMapCoords({ lat: coords.lat, lng: coords.lng });
                     
+                    const asked = formRef.current;
                     const place = await reverseGeocode(coords.lat, coords.lng);
-                    setFormData((prev) => withPlace(prev, place, coords.lat, coords.lng));
+                    setFormData((prev) => withPlace(prev, asked, place, coords.lat, coords.lng));
                     if (place.city) showToast(t('citySelected', { city: place.city }), 'success');
                   }}
                   height="300px"

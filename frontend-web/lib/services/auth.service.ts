@@ -13,6 +13,8 @@ export interface RegisterRequest {
   city?: string;
   area?: string;
   business_name?: string; // Required for sellers
+  /** The person ticked the terms box; the server refuses a sign-up without it and records when it was. */
+  accept_terms: boolean;
 }
 
 export interface LoginSendOtpRequest {

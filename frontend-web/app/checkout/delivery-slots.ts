@@ -40,3 +40,9 @@ export function windowStartsAt(date: string | undefined, key: string | undefined
   if (start === undefined) return null;
   return Date.parse(`${date ?? pktDateString(now)}T00:00:00Z`) + (start - 5 * 60) * 60_000;
 }
+
+/** Whether today's window has started: an order for it goes out as soon as it is ready. */
+export function windowHasOpened(key: string | undefined, now = new Date()): boolean {
+  const start = windowStartsAt(undefined, key, now);
+  return start !== null && start <= now.getTime();
+}

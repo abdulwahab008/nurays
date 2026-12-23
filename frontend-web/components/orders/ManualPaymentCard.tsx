@@ -429,13 +429,13 @@ export default function ManualPaymentCard({
       {/* Redesigned Submit Payment Proof Modal */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-surface rounded-2xl shadow-[var(--shadow-hover)] border border-line overflow-hidden flex flex-col max-h-[92vh]">
+          <div role="dialog" aria-modal="true" aria-labelledby="payment-proof-title" className="relative w-full max-w-lg bg-surface rounded-2xl shadow-[var(--shadow-hover)] border border-line overflow-hidden flex flex-col max-h-[92vh]">
             {/* Modal Header */}
             <div className="px-6 py-4 bg-[#0C1016] text-white flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2.5">
                 <Receipt className="w-5 h-5" aria-hidden />
                 <div>
-                  <h3 className="font-semibold text-sm">{t('submitProof')}</h3>
+                  <h3 id="payment-proof-title" className="font-semibold text-sm">{t('submitProof')}</h3>
                   <p className="text-[11px] text-muted">
                     {richText(t('orderTotal'), { amount: <strong className="text-white">{formatPrice(totalAmount)}</strong> })}
                   </p>

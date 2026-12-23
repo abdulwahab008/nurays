@@ -42,6 +42,7 @@ async function createVerifiedCustomerWithData() {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: 'Sara Khan',
     city: 'Karachi',
     area: 'Clifton',
@@ -86,9 +87,9 @@ async function createVerifiedCustomerWithData() {
   const addrBody = await addrResp.json();
   const addressId = addrBody.data.id as string;
 
-  // Query an active approved product with sufficient stock
+  // The seed's own dish (prisma/seed-e2e.ts): its kitchen is open and delivers to the address above, which not every dish's does.
   const productId = dbQuery(
-    `SELECT id FROM products WHERE is_active = true AND approval_status = 'approved' AND stock_quantity >= 5 LIMIT 1`,
+    `SELECT p.id FROM products p JOIN sellers s ON s.id = p.seller_id WHERE s.business_name = 'E2E Test Kitchen' AND p.is_active AND p.approval_status = 'approved' AND p.stock_quantity >= 5 ORDER BY p.created_at LIMIT 1`,
   );
   expect(productId).toBeTruthy();
 
@@ -162,20 +163,26 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     // Wait until logged in
     await expect(page).not.toHaveURL(/\/login(\?|$)/, { timeout: 15_000 });
 
-    const verifySidebarActive = async (expectedActiveName: string) => {
-      const sidebarNav = page.locator('aside nav');
-      await expect(sidebarNav).toBeVisible();
+    // A customer's pages have the site's top bar; its menu button opens the list of their pages.
+    const openMenu = async () => {
+      await page.getByRole('button', { name: 'Open navigation menu' }).first().click();
+      const menu = page.getByRole('dialog');
+      await expect(menu).toBeVisible();
+      return menu;
+    };
 
-      const items = ['Dashboard', 'Kitchens & menus', 'Saved kitchens', 'My orders', 'Nuray wallet', 'My profile', 'Saved addresses', 'Help and support'];
-      for (const itemName of items) {
-        const itemLink = sidebarNav.getByRole('link', { name: itemName, exact: true });
+    const verifyMenuActive = async (expectedActiveName: string) => {
+      const menu = await openMenu();
+      for (const itemName of ['Dashboard', 'My orders', 'Saved kitchens', 'Nuray wallet', 'Saved addresses', 'Notifications']) {
+        const itemLink = menu.getByRole('link', { name: itemName, exact: true });
         await expect(itemLink).toBeVisible();
         await expect(itemLink.locator('svg')).toBeVisible();
       }
-
-      const active = sidebarNav.locator('a[aria-current="page"]');
-      await expect(active, `one active sidebar item on ${page.url()}`).toHaveCount(1);
+      const active = menu.locator('a[aria-current="page"]');
+      await expect(active, `one active menu item on ${page.url()}`).toHaveCount(1);
       await expect(active).toHaveText(expectedActiveName);
+      await menu.getByRole('button', { name: 'Close navigation' }).click();
+      await expect(menu).toBeHidden();
     };
 
     // Helper to verify page has no horizontal overflow
@@ -189,15 +196,15 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     // --- TAB 1: DASHBOARD (/dashboard) ---
     await page.goto('/dashboard', { waitUntil: 'load' });
     await expect(page).toHaveURL(/\/dashboard/);
-    await verifySidebarActive('Dashboard');
+    await verifyMenuActive('Dashboard');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByText(`Order #${data.order.orderNumber}`)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Explore by cuisine' })).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '01_dashboard.png'), fullPage: true });
 
-    // --- TAB 2: DISHES (/products), on the public site layout without the sidebar ---
-    await page.locator('aside nav').getByRole('link', { name: 'Kitchens & menus', exact: true }).click();
+    // --- TAB 2: DISHES (/products), from the menu ---
+    await (await openMenu()).getByRole('link', { name: 'Dishes & menus', exact: true }).click();
     await expect(page).toHaveURL(/\/products/);
     await page.waitForLoadState('load');
     await verifyNoHorizontalOverflow();
@@ -216,7 +223,7 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
 
     // --- TAB 4: MY ORDERS (/orders) ---
     await page.goto('/orders', { waitUntil: 'load' });
-    await verifySidebarActive('My orders');
+    await verifyMenuActive('My orders');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByText(`#${data.order.orderNumber}`)).toBeVisible();
@@ -226,16 +233,14 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     await page.locator(`a[href="/orders/${data.order.id}"]`).first().click();
     await expect(page).toHaveURL(new RegExp(`/orders/${data.order.id}`));
     await page.waitForLoadState('load');
-    await verifySidebarActive('My orders');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByText(`Order ${data.order.orderNumber}`)).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '05_order_detail.png'), fullPage: true });
 
-    // --- TAB 6: MY TRAY (/cart), reached from the top bar, not the sidebar ---
+    // --- TAB 6: MY TRAY (/cart) ---
     await page.goto('/cart', { waitUntil: 'load' });
     await expect(page.getByRole('heading', { name: 'My tray' })).toBeVisible();
-    await expect(page.locator('aside nav a[aria-current="page"]')).toHaveCount(0);
     await verifyNoHorizontalOverflow();
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '06_cart.png'), fullPage: true });
 
@@ -251,11 +256,11 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '07_checkout.png'), fullPage: true });
 
     // --- TAB 8: MY PROFILE (/profile) ---
-    await page.locator('aside nav').getByRole('link', { name: 'My profile', exact: true }).click();
+    await (await openMenu()).getByRole('link', { name: 'My profile', exact: true }).click();
     await expect(page).toHaveURL(/\/profile$/);
     await page.waitForLoadState('load');
     // "My profile" is active, "Saved addresses" is not
-    await verifySidebarActive('My profile');
+    await verifyMenuActive('My profile');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByText('Personal information', { exact: true })).toBeVisible();
@@ -265,11 +270,11 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '08_profile.png'), fullPage: true });
 
     // --- TAB 9: SAVED ADDRESSES (/profile/addresses) ---
-    await page.locator('aside nav').getByRole('link', { name: 'Saved addresses', exact: true }).click();
+    await (await openMenu()).getByRole('link', { name: 'Saved addresses', exact: true }).click();
     await expect(page).toHaveURL(/\/profile\/addresses/);
     await page.waitForLoadState('load');
     // "Saved addresses" is active, "My profile" is not
-    await verifySidebarActive('Saved addresses');
+    await verifyMenuActive('Saved addresses');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByText('Apartment 4B, Ocean View Towers', { exact: true })).toBeVisible();
@@ -277,10 +282,10 @@ test.describe('Customer Module E2E - All Tabs & Visual Polish', () => {
     await page.screenshot({ path: path.join(ARTIFACT_SCREENSHOT_DIR, '09_addresses.png'), fullPage: true });
 
     // --- TAB 10: HELP AND SUPPORT (/support) ---
-    await page.locator('aside nav').getByRole('link', { name: 'Help and support', exact: true }).click();
+    await (await openMenu()).getByRole('link', { name: 'Help and support', exact: true }).click();
     await expect(page).toHaveURL(/\/support/);
     await page.waitForLoadState('load');
-    await verifySidebarActive('Help and support');
+    await verifyMenuActive('Help and support');
     await verifyNoHorizontalOverflow();
 
     await expect(page.getByRole('tab', { name: 'FAQs' })).toBeVisible();

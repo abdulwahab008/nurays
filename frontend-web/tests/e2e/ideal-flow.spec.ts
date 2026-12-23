@@ -11,7 +11,8 @@ const USERS = {
 import * as path from 'node:path';
 
 const backendDir = path.resolve(__dirname, '../../../backend');
-const scriptEnv = { ...process.env, DATABASE_URL: process.env.E2E_DB_URL ?? process.env.DATABASE_URL };
+// CI runs the website, and so Playwright, in production mode; the seed fills a test database only and refuses that mode.
+const scriptEnv = { ...process.env, NODE_ENV: 'test' as const, DATABASE_URL: process.env.E2E_DB_URL ?? process.env.DATABASE_URL };
 
 test.beforeAll(async () => {
   // Ensure all 4 test users are seeded with standard credentials

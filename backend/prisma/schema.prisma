@@ -40,6 +40,9 @@ model User {
   tokensValidAfter        DateTime? @map("tokens_valid_after")
   // Which notifications reach this person by push, email and SMS, per kind (null: defaults).
   notificationPreferences Json?     @map("notification_preferences")
+  // When the person agreed to the terms and privacy policy, and which version (utils/terms.ts). Null on older accounts and staff.
+  termsAcceptedAt         DateTime? @map("terms_accepted_at")
+  termsVersion            String?   @map("terms_version")
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime  @updatedAt @map("updated_at")
 

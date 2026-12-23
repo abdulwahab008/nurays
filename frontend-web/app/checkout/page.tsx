@@ -41,7 +41,7 @@ import { checkoutMessages, richText } from '@/lib/i18n/messages/checkout';
 import { ExternalLink } from '@/components/ExternalLink';
 import { useDeliveryEstimate } from '@/lib/hooks/use-delivery-estimate';
 import { useShallow } from 'zustand/react/shallow';
-import { pktDateString, windowHours } from './delivery-slots';
+import { pktDateString, windowHasOpened, windowHours } from './delivery-slots';
 import type { DeliveryDay } from '@/lib/services/seller.service';
 import { attemptMayExist, checkoutKeyFor, forgetCheckoutKey, sessionStore } from './checkout-key';
 
@@ -165,10 +165,11 @@ export default function CheckoutPage() {
       const cartData = cartResponse.data;
       setCart(cartData);
       setAddresses(addressesResponse.data || []);
-      const defaultAddress = addressesResponse.data?.find((addr) => addr.isDefault) || addressesResponse.data?.[0];
-      if (defaultAddress) {
-        setSelectedAddress(defaultAddress.id);
-      }
+      // The address just added or fixed (?address=, from the address form), else the one already chosen, else the default.
+      const saved = addressesResponse.data || [];
+      const wanted = [new URLSearchParams(window.location.search).get('address'), selectedAddress];
+      const initial = saved.find((a) => a.id === wanted[0]) ?? saved.find((a) => a.id === wanted[1]) ?? saved.find((a) => a.isDefault) ?? saved[0];
+      if (initial) setSelectedAddress(initial.id);
       if (cartData?.items?.length) {
         const promotions = await loadPromotions(cartData.items.map((i) => i.product.id).filter(Boolean));
 
@@ -307,6 +308,9 @@ export default function CheckoutPage() {
   const days = kitchenDays ?? [];
   const chosenDay = days.find((d) => d.offset === deliverySlot?.offset) ?? days[0];
   const chosenTime = chosenDay ? (chosenDay.windows.find((w) => w.key === deliverySlot?.key) ?? chosenDay.windows[0])?.key : undefined;
+  // When the food comes: for a window that is open now, how long the kitchen and the trip take; for a later one, the window itself.
+  const chosenWindow = chosenDay?.windows.find((w) => w.key === chosenTime);
+  const windowIsOpen = chosenDay?.offset === 0 && windowHasOpened(chosenTime);
   // A transfer straight to the kitchen is offered only when the kitchen has given the account to send it to.
   const takesTransfer = (m: PaymentMethod) => !cashUnavailable && !!kitchen?.transferMethods?.includes(m);
   const methodUsable = (m: PaymentMethod) => (m === 'bank' || m === 'jazzcash' || m === 'easypaisa' ? takesTransfer(m) : true);
@@ -317,6 +321,13 @@ export default function CheckoutPage() {
     return new Intl.DateTimeFormat(locale === 'ur' ? 'ur-PK' : 'en-PK', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
       new Date(`${date}T00:00:00Z`)
     );
+  };
+
+  const arrivalText = (): string | null => {
+    if (isPickup || !chosenDay || !chosenWindow) return null;
+    if (!windowIsOpen) return t('arrivesBooked', { day: dayLabel(chosenDay.offset, chosenDay.date), hours: windowHours(chosenWindow.start, chosenWindow.end) });
+    const { isDeliverable, estimatedMinMinutes: min, estimatedMaxMinutes: max } = deliveryEstimate ?? {};
+    return isDeliverable !== false && min != null && max != null ? t('arrivesIn', { min, max }) : null;
   };
 
   const opensLabel = (iso: string | null | undefined) => {
@@ -535,6 +546,7 @@ export default function CheckoutPage() {
     );
   }
 
+  const arrival = arrivalText();
   const sellerTitle = kitchen?.businessName || t('verifiedKitchen');
   const kitchenArea = kitchen?.community?.name;
   const closedOpensText = kitchenClosed ? opensLabel(kitchenAvailability?.opensAt || kitchenAvailability?.nextOpenAt) : null;
@@ -803,6 +815,13 @@ export default function CheckoutPage() {
                     })}
                   </div>
                 </>
+              )}
+
+              {arrival && (
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink" role="status" data-testid="arrival-time">
+                  <Clock className="w-4 h-4 shrink-0 text-muted" aria-hidden />
+                  <span>{arrival}</span>
+                </p>
               )}
 
               {!isPickup && (

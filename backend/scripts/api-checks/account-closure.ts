@@ -6,7 +6,7 @@
 import { acceptOrder, call, claimJob, makeRider, makeUser, ok, PASSWORD, placeHomeOrder, prisma, type Reply, unique } from './lib';
 
 const WRONG = 'Wrong-Password-1';
-const register = (email: string, password: string) => call(null, 'POST', '/auth/register', { email, password, full_name: 'Closure Check', user_type: 'customer' });
+const register = (email: string, password: string) => call(null, 'POST', '/auth/register', { email, password, full_name: 'Closure Check', user_type: 'customer', accept_terms: true });
 const signIn = (email: string) => call(null, 'POST', '/auth/login', { phoneOrEmail: email, otpCodeOrPassword: PASSWORD, loginMethod: 'email' });
 /** The body of a close-my-account request: the word DELETE and, when given, the password. */
 const closing = (password?: string) => ({ confirm: 'DELETE', ...(password === undefined ? {} : { password }) });
@@ -31,6 +31,10 @@ export default async function accountClosure() {
   const reg = await register(email, PASSWORD);
   const firstId: string | undefined = reg.body.data?.user?.id;
   ok('a good password registers the customer', reg.status === 201 && !!firstId, answer(reg));
+  const agreed = await prisma.user.findUnique({ where: { email }, select: { termsAcceptedAt: true, termsVersion: true } });
+  ok('the account records when the terms were agreed to, and which version', !!agreed?.termsAcceptedAt && !!agreed.termsVersion, agreed);
+  const silent = await call(null, 'POST', '/auth/register', { email: `x${email}`, password: PASSWORD, full_name: 'Closure Check', user_type: 'customer' });
+  ok('a sign-up that does not agree to the terms is refused (400)', silent.status === 400 && silent.code === 'VALIDATION_ERROR', answer(silent));
   const signedIn = await signIn(email);
   const token: string = signedIn.body.data?.tokens?.access_token;
   ok('the new customer can sign in', signedIn.status === 200 && !!token, answer(signedIn));
@@ -61,7 +65,30 @@ export default async function accountClosure() {
   await waiting.customer.as('POST', `/orders/${waiting.orderId}/cancel`, { reason: 'Changed my mind' });
   const freed = await waiting.customer.as('DELETE', '/users/me', closing(PASSWORD));
   ok('once that order is cancelled the same customer can close the account', freed.status === 200, answer(freed));
+  const kept = await prisma.order.findUnique({ where: { id: waiting.orderId }, select: { deliveryAddressSnapshot: true, deliveryInstructions: true, notes: true } });
+  const snap = (kept?.deliveryAddressSnapshot ?? {}) as Record<string, unknown>;
+  ok('the past order keeps the area and city of the address and nothing else of it', !!snap.area && !!snap.city && Object.keys(snap).length === 9 && Object.entries(snap).every(([k, v]) => k === 'area' || k === 'city' || v === null) && kept?.deliveryInstructions === null && kept.notes === null, kept);
   ok('the order stays as a record while the customer\'s saved address goes', (await prisma.order.count({ where: { id: waiting.orderId } })) === 1 && (await prisma.userAddress.count({ where: { userId: waiting.customer.id } })) === 0);
+
+  // the same for a delivered order: its delivery, what was said in its chat, and the kitchen's and rider's own details
+  const past = await placeHomeOrder();
+  const pastDelivery = (await acceptOrder(past))!;
+  await past.customer.as('POST', `/orders/${past.orderId}/messages`, { message: 'Ring the bell twice' });
+  const courier = await makeRider();
+  await prisma.rider.update({ where: { id: courier.riderId }, data: { lastLatitude: 24.8, lastLongitude: 67.06, lastLocationAt: new Date() } });
+  await prisma.seller.update({ where: { id: past.kitchen.sellerId }, data: { pickupAddress: 'House 4', pickupLandmark: 'Blue gate', pickupPhone: '03001234567' } });
+  await prisma.delivery.update({ where: { orderId: past.orderId }, data: { status: 'delivered', riderId: courier.riderId, riderLatitude: 24.8, riderLongitude: 67.06, deliveryNotes: 'Second floor' } });
+  await prisma.orderItem.updateMany({ where: { orderId: past.orderId }, data: { status: 'delivered' } });
+  await prisma.order.update({ where: { id: past.orderId }, data: { orderStatus: 'delivered' } });
+  const said = await prisma.orderMessage.count({ where: { orderId: past.orderId, senderId: past.customer.id } });
+  const closed = [await past.customer.as('DELETE', '/users/me', closing(PASSWORD)), await courier.as('DELETE', '/users/me', closing(PASSWORD)), await past.kitchen.owner.as('DELETE', '/users/me', closing(PASSWORD))];
+  ok('the customer, the rider and the kitchen of a delivered order can each close their account', !!pastDelivery && closed.every((r) => r.status === 200), closed.map(answer).join(', '));
+  const d = await prisma.delivery.findUnique({ where: { orderId: past.orderId } });
+  ok('its delivery keeps the area and city only: no door, pins, notes, kitchen address or rider position', !!d && d.deliveryAddress === 'DHA Phase 6, Karachi' && d.pickupAddress === 'Address removed' && [d.deliveryLatitude, d.deliveryLongitude, d.deliveryNotes, d.pickupLatitude, d.pickupLongitude, d.riderLatitude, d.riderLongitude].every((v) => v === null), d);
+  ok('the messages the customer sent are gone', said === 1 && (await prisma.orderMessage.count({ where: { orderId: past.orderId, senderId: past.customer.id } })) === 0, said);
+  const shut = await prisma.seller.findUnique({ where: { id: past.kitchen.sellerId }, select: { pickupAddress: true, pickupLandmark: true, pickupPhone: true } });
+  const parked = await prisma.rider.findUnique({ where: { id: courier.riderId }, select: { lastLatitude: true, lastLongitude: true, lastLocationAt: true } });
+  ok("the kitchen's pickup address and phone and the rider's last position are gone", Object.values({ ...shut, ...parked }).every((v) => v === null), { ...shut, ...parked });
 
   // 4. the happy path: closing works, and ends what it should
   const done = await asNew('DELETE', '/users/me', closing(PASSWORD));

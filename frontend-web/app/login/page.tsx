@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { authService } from '@/lib/services/auth.service';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { apiClient, apiErrorCode } from '@/lib/api-client';
-import { AuthLogo, AuthSocial, PasswordInput, authColumn, authFieldError, authHeading, authHelper, authInput, authLabel, authLede, authLink, authSegment, authShell, authSubmit, focusNextOnEnter } from '@/components/auth/AuthLayout';
+import { AuthLogo, AuthSocial, SocialTermsNotice, PasswordInput, authColumn, authFieldError, authHeading, authHelper, authInput, authLabel, authLede, authLink, authSegment, authShell, authSubmit, focusNextOnEnter } from '@/components/auth/AuthLayout';
 import { useT } from '@/lib/i18n';
 import { useRequestErrorMessage } from '@/components/ui/LoadError';
 import { authMessages } from '@/lib/i18n/messages/auth';
@@ -443,7 +443,7 @@ export default function LoginPage() {
               </form>
             )}
 
-            <AuthSocial label={t('orContinueWith')}>
+            <AuthSocial label={t('orContinueWith')} notice={<SocialTermsNotice />}>
               <GoogleSignInButton onSuccess={handleGoogleSuccess} text={t('continueWithGoogle')} />
             </AuthSocial>
 

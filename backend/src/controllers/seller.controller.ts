@@ -150,12 +150,13 @@ export const toggleStoreLive = async (req: Request, res: Response) => {
 };
 
 export const getPublicSellers = async (req: Request, res: Response) => {
-  const formatted = await publicSellerService.listPublicSellers(req.query);
+  const { sellers, pagination } = await publicSellerService.listPublicSellers(req.query);
 
   res.status(200).json({
     success: true,
-    data: formatted,
-    count: formatted.length,
+    data: sellers,
+    count: sellers.length,
+    pagination,
   });
 };
 

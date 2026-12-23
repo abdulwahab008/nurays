@@ -44,18 +44,25 @@ defineJob<{ userId: string }>('email.password-reset', async ({ userId }) => {
 
   // Only the most recent link works.
   const token = generateVerificationToken();
-  const [, link] = await prisma.$transaction([
-    prisma.passwordReset.deleteMany({ where: { userId, usedAt: null } }),
-    prisma.passwordReset.create({
+  const { email } = user;
+  const link = await prisma.$transaction(async (tx) => {
+    // The account row is locked and its address read again: a change of address cancels the links that exist, so one made
+    // a moment later for the old address would outlive it and mark the new address as verified (audit SEC-01).
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (current?.email !== email) return null;
+    await tx.passwordReset.deleteMany({ where: { userId, usedAt: null } });
+    return tx.passwordReset.create({
       data: {
         userId,
         tokenHash: createHash('sha256').update(token).digest('hex'),
         expiresAt: new Date(Date.now() + RESET_LINK_TTL_MS),
       },
-    }),
-  ]);
+    });
+  });
+  if (!link) return;
   try {
-    await emailService.sendPasswordResetEmail(user.email, user.profile?.fullName || 'there', token);
+    await emailService.sendPasswordResetEmail(email, user.profile?.fullName || 'there', token);
   } catch (err) {
     // The link never left: without this the retry would find it above, take it for one on its way, and send nothing.
     await prisma.passwordReset.deleteMany({ where: { id: link.id } });

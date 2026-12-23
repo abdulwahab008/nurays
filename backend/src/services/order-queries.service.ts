@@ -7,6 +7,7 @@ import { presentFile } from '../storage';
 import { haversineKm } from '../utils/deliveryFee';
 import { addressAsOrdered } from '../utils/addressSnapshot';
 import { realPhoneOrNull } from '../utils/otp';
+import { customerOrder } from '../utils/customerOrderView';
 import sellerOrderService from './seller-order.service';
 
 // Once the food has left the kitchen, the customer can see where the rider is.
@@ -290,6 +291,7 @@ export class OrderQueries {
     // A rider delivering the order needs the food, the door, the amount to collect and how it is
     // paid; not the customer's bank details, receipt, the kitchen's fee breakdown or internal keys.
     const riderOnly = isOrderRider && !isAdmin && order.customerId !== userId && !isSeller;
+    const customerOnly = !isAdmin && order.customerId === userId;
     const jobRunning = ACTIVE_DELIVERY_STATUSES.includes(order.delivery?.status ?? '');
     const forViewer = riderOnly ? stripForRider(order, jobRunning) : order;
     const presentedDelivery = order.delivery
@@ -317,8 +319,11 @@ export class OrderQueries {
     const orderOpen = !['delivered', 'completed', 'cancelled', 'refunded'].includes(order.orderStatus);
     const items = forViewer.items.map((item) => {
       const { pickupAddress, pickupLandmark, pickupPhone, user: sellerUser, ...seller } = item.seller;
+      // What Nuray takes and the kitchen earns is no business of the rider's (the customer's view leaves it out below).
+      const { commissionRate, commissionAmount, sellerPayout, ...dish } = item;
       return {
-        ...item,
+        ...dish,
+        ...(isAdmin ? { commissionRate, commissionAmount, sellerPayout } : {}),
         seller: {
           ...seller,
           pickupAddress: isPickup ? pickupAddress : null,
@@ -329,13 +334,13 @@ export class OrderQueries {
     });
 
     return {
-      ...forViewer,
-      items,
+      ...(customerOnly
+        ? customerOrder(order, { items, statusHistory: order.statusHistory, delivery: presentedDelivery })
+        : { ...forViewer, items, delivery: deliveryForViewer }),
       // The door as the order was placed (utils/addressSnapshot.ts), whatever has happened to the saved address since: edited, it
       // must not say the order is going somewhere else, and deleted, the order must still say where it went. A rider's copy was
       // settled above.
       ...(riderOnly ? {} : { deliveryAddress: addressAsOrdered(order.deliveryAddressSnapshot, order.deliveryAddress) }),
-      delivery: deliveryForViewer,
       ...(handover ? { handoverCode: handover.handoverCode } : {}),
       // The receipt is private: the viewer (already checked above) gets a short-lived link.
       paymentProofUrl: riderOnly ? null : await presentFile(order.paymentProofUrl),

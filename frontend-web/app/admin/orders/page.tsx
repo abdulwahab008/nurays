@@ -98,7 +98,7 @@ function AdminOrdersContent() {
           orderStatus: filter !== 'all' ? filter : undefined,
           paymentStatus: paymentFilter || undefined,
           sellerId: sellerId || undefined,
-          orderNumber: query || undefined,
+          search: query || undefined,
         },
       });
       if (request !== latest.current) return;
@@ -148,13 +148,13 @@ function AdminOrdersContent() {
             setView({ q: search.trim(), page: 1 });
           }}
         >
-          <label htmlFor="order-search" className="sr-only">Order number</label>
+          <label htmlFor="order-search" className="sr-only">Order number, or the customer&apos;s phone, email or name</label>
           <div className="min-w-0 flex-1 sm:flex-none sm:w-80">
           <input
             id="order-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Order number, e.g. FN2026…"
+            placeholder="Order number, phone, email or name"
             className="nuray-input text-sm"
             inputMode="search"
           />

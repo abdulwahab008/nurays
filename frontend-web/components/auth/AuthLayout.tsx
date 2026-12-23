@@ -3,6 +3,8 @@
 import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { BrandLockup } from '@/components/ui/Mark';
+import { useT } from '@/lib/i18n';
+import { authMessages } from '@/lib/i18n/messages/auth';
 
 /**
  * The shared frame of the account pages (sign in, sign up, password reset, email verification). They open most often
@@ -70,13 +72,28 @@ export const focusNextOnEnter = (nextId: string) => ({
  * Google, and Apple inside the store app, under a quiet "or". The app's own buttons render nothing when the phone has no
  * provider set up; the separator then hides with them.
  */
-export function AuthSocial({ label, children }: { label: string; children: ReactNode }) {
+/** Under the provider buttons: a new account made there has no terms box to tick, so continuing is agreeing. */
+export function SocialTermsNotice() {
+  const t = useT(authMessages);
+  return (
+    <p className="mt-3 text-xs leading-relaxed text-muted">
+      {t('socialAgreeTo')}{' '}
+      <Link href="/terms" className={authLink}>{t('termsOfService')}</Link>
+      {t('andWord')}{' '}
+      <Link href="/privacy" className={authLink}>{t('privacyPolicy')}</Link>
+      {t('socialAgreeSuffix')}
+    </p>
+  );
+}
+
+export function AuthSocial({ label, notice, children }: { label: string; notice?: ReactNode; children: ReactNode }) {
   return (
     <div className="mt-6 has-[[data-social]:empty]:hidden">
       <OrDivider label={label} />
       <div data-social className="mt-6">
         {children}
       </div>
+      {notice}
     </div>
   );
 }

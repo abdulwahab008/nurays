@@ -9,13 +9,13 @@
  * src/middleware/rateLimiter.ts), so they are not tried.
  */
 import { createHash, randomBytes } from 'crypto';
-import { Actor, call, login, makeUser, ok, PASSWORD, prisma, Reply, sleep, unique } from './lib';
+import { Actor, call, login, makeUser, ok, PASSWORD, prisma, Reply, sleep, unique, superAdmin } from './lib';
 
 const STRONG = 'Marble-Orchard-58';
 const TWELVE = 'Orchid-Mapl8'; // the shortest password a staff member may have
 const ELEVEN = TWELVE.slice(1);
 
-const register = (email: string, password: string) => call(null, 'POST', '/auth/register', { email, password, user_type: 'customer', full_name: 'Sam Li' });
+const register = (email: string, password: string) => call(null, 'POST', '/auth/register', { email, password, user_type: 'customer', full_name: 'Sam Li', accept_terms: true });
 const tryLogin = (email: string, password: string) => call(null, 'POST', '/auth/login', { phoneOrEmail: email, otpCodeOrPassword: password, loginMethod: 'email' });
 const resetWith = (token: string, password: string) => call(null, 'POST', '/auth/reset-password', { token, password });
 /** The part of an address before the @ as the password rules read it (letters and digits only). */
@@ -31,25 +31,6 @@ async function resetLink(userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex');
   await prisma.passwordReset.create({ data: { userId, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 3_600_000) } });
   return token;
-}
-
-/** The database allows one super admin, so reuse the one an earlier run made (it has the shared password). Null when it is not one of ours. */
-async function superAdmin(): Promise<Actor | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = await prisma.user.findFirst({ where: { staffRole: 'super_admin' }, select: { id: true, email: true, phone: true } });
-    if (!existing) {
-      try {
-        return await makeUser('admin', { staffRole: 'super_admin' });
-      } catch {
-        continue; // another suite made it a moment ago
-      }
-    }
-    if (!existing.email?.startsWith('chk.admin.')) return null;
-    const tokens = await login(existing.email);
-    const actor: Actor = { id: existing.id, email: existing.email, phone: existing.phone, userType: 'admin', ...tokens, as: (method, path, body, opts) => call(actor.access, method, path, body, opts) };
-    return actor;
-  }
-  return null;
 }
 
 export default async function signIn() {

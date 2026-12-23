@@ -15,7 +15,7 @@ import { shellMessages } from '@/lib/i18n/messages/shell';
 import { authService } from '@/lib/services/auth.service';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { apiClient, apiErrorCode, apiErrorDetails } from '@/lib/api-client';
-import { AuthLogo, AuthSocial, PasswordInput, authColumn, authFieldError, authHeading, authHelper, authInput, authLabel, authLede, authLink, authSegment, authShell, authSubmit, focusNextOnEnter } from '@/components/auth/AuthLayout';
+import { AuthLogo, AuthSocial, SocialTermsNotice, PasswordInput, authColumn, authFieldError, authHeading, authHelper, authInput, authLabel, authLede, authLink, authSegment, authShell, authSubmit, focusNextOnEnter } from '@/components/auth/AuthLayout';
 import { useT } from '@/lib/i18n';
 import { useRequestErrorMessage } from '@/components/ui/LoadError';
 import { authMessages } from '@/lib/i18n/messages/auth';
@@ -185,6 +185,7 @@ function RegisterForm() {
         phone_otp: formData.phone && phoneOtp.trim() ? phoneOtp.trim() : undefined,
         city: formData.city ? formData.city.trim() : undefined,
         business_name: formData.user_type === 'seller' ? formData.business_name.trim() : undefined,
+        accept_terms: formData.termsAccepted,
       });
       
       // Check if response has data (successful registration)
@@ -568,7 +569,7 @@ function RegisterForm() {
           </Button>
         </form>
 
-        <AuthSocial label={t('orContinueWith')}>
+        <AuthSocial label={t('orContinueWith')} notice={<SocialTermsNotice />}>
           <GoogleSignInButton onSuccess={handleGoogleSuccess} text={t('continueWithGoogle')} />
         </AuthSocial>
 

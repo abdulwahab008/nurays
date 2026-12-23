@@ -115,7 +115,7 @@ function attachAvailability<T extends SellerAvailabilityInput>(seller: T) {
  */
 const FAST_DELIVERY_MAX_MINUTES = 45;
 
-function estimateDeliveryMinutes(
+export function estimateDeliveryMinutes(
   minPrepTimeMinutes: number | null | undefined,
   distanceKm: number | null
 ): { minMinutes: number; maxMinutes: number } {

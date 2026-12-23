@@ -6,7 +6,7 @@
 type Args = { where?: Record<string, unknown>; include?: Record<string, unknown> };
 
 const db = {
-  seller: { findMany: jest.fn(), groupBy: jest.fn() },
+  seller: { count: jest.fn(), findMany: jest.fn(), groupBy: jest.fn() },
   product: { groupBy: jest.fn(), count: jest.fn() },
   review: { groupBy: jest.fn() },
   category: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), count: jest.fn(), delete: jest.fn() },
@@ -34,7 +34,7 @@ describe('the kitchens list', () => {
     db.seller.findMany.mockResolvedValue([kitchen('a', 0), kitchen('b', 9)]);
     db.product.groupBy.mockResolvedValue([{ sellerId: 'a', _count: { _all: 3 } }]);
 
-    const list = await listPublicSellers({});
+    const { sellers: list } = await listPublicSellers({});
 
     expect((db.seller.findMany.mock.calls[0][0] as Args).include).not.toHaveProperty('_count');
     const products = db.product.groupBy.mock.calls[0][0] as Args;
@@ -45,9 +45,19 @@ describe('the kitchens list', () => {
     expect(list.map((k) => [k.productCount, k.totalReviews])).toEqual([[3, 0], [0, 9]]);
   });
 
+  it('pages past the first 50 and says how many kitchens there are', async () => {
+    db.seller.findMany.mockResolvedValue([]);
+    db.seller.count.mockResolvedValue(120);
+    const { pagination } = await listPublicSellers({ page: '3', limit: '50' });
+    expect(db.seller.findMany.mock.calls[0][0]).toMatchObject({ skip: 100, take: 50 });
+    expect(pagination).toEqual({ page: 3, limit: 50, total: 120, totalPages: 3 });
+    // both reads ask for the same kitchens
+    expect(db.seller.count.mock.calls[0][0].where).toEqual((db.seller.findMany.mock.calls[0][0] as Args).where);
+  });
+
   it('asks nothing more when there are no kitchens', async () => {
     db.seller.findMany.mockResolvedValue([]);
-    expect(await listPublicSellers({})).toEqual([]);
+    expect((await listPublicSellers({})).sellers).toEqual([]);
     expect(db.product.groupBy).not.toHaveBeenCalled();
     expect(db.review.groupBy).not.toHaveBeenCalled();
   });

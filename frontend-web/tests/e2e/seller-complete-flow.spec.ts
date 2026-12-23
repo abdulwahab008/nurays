@@ -66,6 +66,7 @@ async function createSellerUser(suffix: string): Promise<TestUserSession> {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: `Chef Tariq ${suffix}`,
     phone: `0300${Math.floor(1000000 + Math.random() * 9000000)}`,
     city: 'Karachi',
@@ -97,6 +98,7 @@ async function createCustomerUser(suffix: string): Promise<TestUserSession> {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: `Customer Farhan ${suffix}`,
     phone: `0312${Math.floor(1000000 + Math.random() * 9000000)}`,
     city: 'Karachi',
@@ -173,6 +175,8 @@ test.describe.serial('Complete Seller End-to-End Workflow (Sections 1-14)', () =
     for (const side of ['front', 'back']) {
       await page.locator(`[data-testid="cnic-${side}-upload"] input[type="file"]`).first().setInputFiles({ name: `cnic-${side}.png`, mimeType: 'image/png', buffer: PIXEL_PNG });
     }
+
+    await page.locator('[data-testid="cover-upload"] input[type="file"]').first().setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: PIXEL_PNG });
 
     // Fill Bank & Wallet Details
     await page.fill('#bank-name-input', 'Meezan Bank');
@@ -352,6 +356,13 @@ test.describe.serial('Complete Seller End-to-End Workflow (Sections 1-14)', () =
 
     // Submit product via API or form
     const ctx = await api();
+    // Every dish needs a photo the kitchen has uploaded.
+    const photo = await ctx.post(`${API_BASE}/upload/product-images`, {
+      headers: { Authorization: `Bearer ${sellerSession.jwt}` },
+      multipart: { images: { name: 'burger.png', mimeType: 'image/png', buffer: PIXEL_PNG } },
+    });
+    expect(photo.status()).toBe(200);
+    const photoUrl = (await photo.json()).data.images[0].url as string;
     const prodResp = await postJson(
       ctx,
       '/products',
@@ -365,6 +376,7 @@ test.describe.serial('Complete Seller End-to-End Workflow (Sections 1-14)', () =
         productType: 'ready_to_eat',
         categoryId: categoryId || (await categorySelect.inputValue()),
         preparationTime: 20,
+        images: [photoUrl],
       },
       sellerSession.jwt,
     );

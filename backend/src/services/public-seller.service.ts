@@ -16,6 +16,7 @@ export interface PublicSellerFilters {
   city?: unknown;
   businessType?: unknown;
   search?: unknown;
+  page?: unknown;
   limit?: unknown;
   sort?: unknown;
   /** Where the visitor is (their chosen area and/or saved address): with either, each kitchen carries its delivery fee and time. */
@@ -32,10 +33,10 @@ function coordinate(value: unknown, limit: number): number | null {
 
 /**
  * The verified, active kitchens a visitor may browse, best rated first (or, with `sort=trending`, those people are ordering
- * from now), each with up to four dishes on its menu.
+ * from now), each with up to four dishes on its menu. One page of at most 50, with how many there are in all.
  */
 export async function listPublicSellers(filters: PublicSellerFilters) {
-  const { communityId, city, businessType, search, limit, sort } = filters;
+  const { communityId, city, businessType, search, sort } = filters;
   const customerCommunityId = typeof filters.customerCommunityId === 'string' && filters.customerCommunityId ? filters.customerCommunityId : null;
   const customerLat = coordinate(filters.customerLat, 90);
   const customerLng = coordinate(filters.customerLng, 180);
@@ -88,9 +89,11 @@ export async function listPublicSellers(filters: PublicSellerFilters) {
       ? [{ trendScore: 'desc' }, { ratingScore: 'desc' }, { id: 'asc' }]
       : [{ ratingScore: 'desc' }, { trendScore: 'desc' }, { id: 'asc' }];
 
-  const sellers = await prisma.seller.findMany({
+  const { page, limit, skip } = pageArgs(filters.page, filters.limit, 30, 50);
+  const [total, sellers] = await Promise.all([prisma.seller.count({ where: whereClause }), prisma.seller.findMany({
     where: whereClause,
-    take: pageArgs(1, limit, 30, 50).limit,
+    skip,
+    take: limit,
     orderBy,
     include: {
       user: {
@@ -135,7 +138,7 @@ export async function listPublicSellers(filters: PublicSellerFilters) {
         },
       },
     },
-  });
+  })]);
 
   // Scoped to the kitchens on the page: a relation _count aggregates the whole products table first.
   const sellerIds = sellers.map((s) => s.id);
@@ -210,7 +213,7 @@ export async function listPublicSellers(filters: PublicSellerFilters) {
     productCount: productCounts.get(s.id) ?? 0,
   }));
 
-  return formatted;
+  return { sellers: formatted, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }
 
 /**

@@ -8,6 +8,7 @@ import { assertInLiveArea } from '../utils/liveArea';
 import { SELLER_COMMUNITY_DELIVERY_SELECT } from '../utils/sellerDeliverySelect';
 import { communityService } from './community.service';
 import promotionService from './promotion.service';
+import { MAX_PLAUSIBLE_TRIP_KM, estimateDeliveryMinutes } from './product.service';
 import { sellableBatchWhere } from '../utils/hubStock';
 import { thrown } from '../utils/thrown';
 
@@ -236,6 +237,7 @@ export class CartService {
             distancePricingTiers: true,
             maxDeliveryDistanceKm: true,
             minOrderAmountForDelivery: true,
+            minPrepTimeMinutes: true,
             freeDeliveryThreshold: true,
             allowedPostalCodes: true,
             deliveryZones: true,
@@ -286,6 +288,9 @@ export class CartService {
     const pricing = await getPlatformDeliveryPricing();
     const sellerResults = new Map<string, ReturnType<typeof getDeliveryFeeForSeller>>();
     const undeliverable: string[] = [];
+    // The time the kitchen's card shows; none for a trip too long to be real (a pin in the wrong city). The slowest kitchen counts.
+    let minutes: { minMinutes: number; maxMinutes: number } | null = null;
+    let timeKnown = true;
     // Any hub line makes the kitchen's whole part a Nuray delivery from that hub, as at checkout (audit R1-04).
     const hubLineOf = new Map<string, (typeof items)[number]>();
     for (const item of items) if (item.hub && !hubLineOf.has(item.sellerId)) hubLineOf.set(item.sellerId, item);
@@ -303,6 +308,11 @@ export class CartService {
         { pricing, forcePlatform: !!item.hub }
       );
       sellerResults.set(item.sellerId, result);
+      if (result.distanceKm != null && result.distanceKm > MAX_PLAUSIBLE_TRIP_KM) timeKnown = false;
+      else {
+        const eta = estimateDeliveryMinutes(item.seller.minPrepTimeMinutes, result.distanceKm ?? null);
+        if (!minutes || eta.maxMinutes > minutes.maxMinutes) minutes = eta;
+      }
       if (!result.deliverable) undeliverable.push(`${item.seller.businessName}: ${result.reason}`);
     }
     if (undeliverable.length > 0) {
@@ -324,7 +334,8 @@ export class CartService {
     const thresholds = all.filter((r) => r.pricing == null && r.freeAbove != null).map((r) => r.freeAbove as number);
     const freeDeliveryThreshold = thresholds.length > 0 ? Math.min(...thresholds) : null;
     const deliverySubtotal = [...sellerSubtotals.values()].reduce((a, b) => a + b, 0);
-    return { deliveryFee, isFree, isDeliverable: true, reason, kitchenPaysDelivery: paidByKitchen > 0, freeDeliveryThreshold, deliverySubtotal };
+    return { deliveryFee, isFree, isDeliverable: true, reason, kitchenPaysDelivery: paidByKitchen > 0, freeDeliveryThreshold, deliverySubtotal,
+      estimatedMinMinutes: timeKnown ? (minutes?.minMinutes ?? null) : null, estimatedMaxMinutes: timeKnown ? (minutes?.maxMinutes ?? null) : null };
   }
 
   /**

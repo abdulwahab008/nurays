@@ -19,6 +19,8 @@ export const registerSchema = z.object({
   city: z.string().max(100).optional(),
   area: z.string().max(100).optional(),
   business_name: z.string().min(1).max(255).optional(),
+  // The person ticked "I agree to the terms and the privacy policy". The server records when, and which version.
+  accept_terms: z.literal(true, { message: 'You must agree to the terms and the privacy policy' }),
 });
 
 export const loginSchema = z.object({

@@ -10,6 +10,7 @@ import { tokenTtlSeconds } from '../utils/jwt';
 import { startSession } from './session.service';
 import { AppError } from '../middleware/errorHandler';
 import { placeholderPhone } from './auth.service';
+import { termsAcceptedNow } from '../utils/terms';
 
 export async function signInVerifiedEmail({ email, name, picture }: { email: string; name: string; picture: string | null }) {
   // Check if user exists by email
@@ -29,8 +30,10 @@ export async function signInVerifiedEmail({ email, name, picture }: { email: str
     // User exists, log them in
     // The provider has verified the e-mail
     // Update email verification status and last login
+    // Matched on the address and on what was read of it: an account that is moved to another address between the read
+    // above and this write must not have that other address marked as verified (audit SEC-01).
     const updatedUser = await prisma.user.update({
-      where: { id: user.id },
+      where: { id: user.id, email, emailVerified: user.emailVerified },
       data: { 
         lastLoginAt: new Date(),
         emailVerified: true, // the provider verified it
@@ -47,6 +50,9 @@ export async function signInVerifiedEmail({ email, name, picture }: { email: str
       include: {
         profile: true,
       },
+    }).catch((err: unknown) => {
+      if ((err as { code?: string } | null)?.code !== 'P2025') throw err;
+      throw new AppError('This account has just changed. Please try again.', 409, 'ACCOUNT_CHANGED');
     });
 
     if (!user.emailVerified) {
@@ -96,6 +102,8 @@ export async function signInVerifiedEmail({ email, name, picture }: { email: str
         emailVerified: true, // the provider verified it
         phoneVerified: false,
         status: 'active',
+        // The sign-in and sign-up pages say, by the provider's button, that continuing is agreeing to the terms.
+        ...termsAcceptedNow(),
         profile: {
           create: {
             fullName: name,

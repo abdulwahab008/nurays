@@ -64,6 +64,9 @@ export function ClosedKitchenModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="closed-kitchen-title"
         className="relative bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-[var(--shadow-hover)] border border-slate-100 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -91,7 +94,7 @@ export function ClosedKitchenModal({
               <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
               <span>{t('closedInstant')}</span>
             </div>
-            <h3 className="text-lg font-semibold text-slate-900 leading-tight truncate">
+            <h3 id="closed-kitchen-title" className="text-lg font-semibold text-slate-900 leading-tight truncate">
               {kitchenName}
             </h3>
             {chefName && (

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="26 October 2026">
+    <LegalPage title="Privacy policy" updated="23 December 2026">
       <p>
         This policy explains what personal information <Operator /> (&quot;Nuray&quot;, &quot;we&quot;) collects when you
         use Nuray, why, who it is shared with and the choices you have. We handle it in line with the laws of Pakistan that
@@ -18,7 +18,7 @@ export default function PrivacyPage() {
 
       <h2>What we collect</h2>
       <ul>
-        <li><strong>Account details</strong>: name, e-mail address, phone number, password (stored only as a one-way hash), and, if you sign in with Google, your Google profile name, e-mail and picture.</li>
+        <li><strong>Account details</strong>: name, e-mail address, phone number, password (stored only as a one-way hash), and, if you sign in with Google, your Google profile name, e-mail and picture. We also record when you agreed to the terms and this policy, and which version.</li>
         <li><strong>Addresses</strong>: the delivery addresses you save, including the map pin (latitude and longitude) and the community it belongs to.</li>
         <li><strong>Orders</strong>: what you ordered, from which kitchen, prices, delivery details, status history, and your reviews.</li>
         <li><strong>Payments</strong>: the payment method, transaction references and, for transfers to a kitchen, the receipt image you upload. We do not see or store card numbers; card payments are handled by our payment provider.</li>
@@ -62,7 +62,7 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>You can view and correct your profile and addresses in the app, and delete saved addresses at any time.</li>
-        <li>You can delete your account yourself from <Link href="/profile" className="underline">your profile</Link> (Danger zone, Delete account); the steps are also described at <Link href="/delete-account" className="underline">/delete-account</Link>. Some records must be kept for legal reasons even after an account is closed.</li>
+        <li>You can delete your account yourself from <Link href="/profile" className="underline">your profile</Link> (Danger zone, Delete account); the steps are also described at <Link href="/delete-account" className="underline">/delete-account</Link>. Some records must be kept for legal reasons even after an account is closed; your exact address, delivery notes and chat messages are removed from them.</li>
         <li>You can ask us for a copy of your information, or ask a question about it, through <ContactUs />.</li>
         <li>You can turn off push notifications in your browser or device settings.</li>
       </ul>

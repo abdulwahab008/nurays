@@ -11,6 +11,7 @@ import { favoriteService } from '@/lib/services/favorite.service';
 import { apiClient, type ApiResponse } from '@/lib/api-client';
 import { parseStats, type LoadState, type PublicStats } from '@/lib/home-filters';
 import { kitchensForArea, quoteParams, type QuotedSeller } from '@/components/marketplace/delivery-quote';
+import { readAllKitchens } from '@/components/marketplace/all-kitchens';
 import type { CatalogPromotionLike } from '@/lib/pricing';
 
 const NONE: never[] = [];
@@ -40,17 +41,26 @@ export function useHomeFeed(isAuthenticated: boolean, communityId: string | null
     let cancelled = false;
     setKitchensState('loading');
     // With an area, every kitchen is asked for so the ones that deliver there can be picked out.
-    apiClient
-      .get<ApiResponse<QuotedSeller[]>>('/sellers', { params: { limit: communityId ? 50 : 12, ...quoteParams(communityId) } })
-      .then((res) => {
-        if (cancelled) return;
-        setSellers(kitchensForArea(res.data?.data ?? [], communityId));
-        setKitchensState('ready');
+    let shown = 0;
+    const show = (rows: QuotedSeller[]) => {
+      const forArea = kitchensForArea(rows, communityId);
+      shown = forArea.length;
+      setSellers(forArea);
+      if (shown > 0) setKitchensState('ready');
+    };
+    const read = communityId
+      ? readAllKitchens(communityId, show, () => cancelled)
+      : apiClient.get<ApiResponse<QuotedSeller[]>>('/sellers', { params: { limit: 12 } }).then((res) => {
+          if (!cancelled) show(res.data?.data ?? []);
+        });
+    read
+      .then(() => {
+        if (!cancelled) setKitchensState('ready');
       })
       .catch((err) => {
         if (cancelled) return;
         console.error('Failed to load landing kitchens:', err);
-        setKitchensState('error');
+        if (shown === 0) setKitchensState('error');
       });
     return () => {
       cancelled = true;

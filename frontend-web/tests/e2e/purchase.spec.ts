@@ -43,6 +43,7 @@ async function createVerifiedCustomer() {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: 'E2E Buyer',
     city: 'Karachi',
     area: 'DHA',

@@ -271,3 +271,29 @@ export async function deliver(placed: Pick<PlacedOrder, 'kitchen' | 'orderId'>, 
   const done = await rider.as('PATCH', `/riders/deliveries/${deliveryId}/status`, { status: 'delivered', otp: code ?? undefined });
   if (done.status !== 200) throw new Error(`the rider could not deliver the job: ${done.status} ${JSON.stringify(done.body?.error ?? done.body)}`);
 }
+
+/** The super admins these checks may sign in as: their own, and the one the browser specs make (scripts/seed-ideal-flow-users.ts), which run first in CI. */
+const superAdminPassword = (email: string | null) =>
+  email?.startsWith('chk.admin.') ? PASSWORD : email === 'admin@frozennuray.com' ? 'Password123!' : null;
+
+/** A database has exactly one super admin: the one an earlier run or another suite made, else a new one. Null when it is an account the checks do not know. */
+export async function superAdmin(): Promise<Actor | null> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const existing = await prisma.user.findFirst({ where: { staffRole: 'super_admin' }, select: { id: true, email: true, phone: true } });
+    if (!existing) {
+      try {
+        return await makeUser('admin', { staffRole: 'super_admin' });
+      } catch {
+        await sleep(300); // another suite made it a moment ago
+        continue;
+      }
+    }
+    const password = superAdminPassword(existing.email);
+    if (!password) return null;
+    const tokens = await login(existing.email!, password).catch(() => null);
+    if (!tokens) return null;
+    const actor: Actor = { id: existing.id, email: existing.email!, phone: existing.phone, userType: 'admin', ...tokens, as: (method, path, body, opts) => call(actor.access, method, path, body, opts) };
+    return actor;
+  }
+  return null;
+}

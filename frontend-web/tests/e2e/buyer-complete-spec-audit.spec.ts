@@ -54,6 +54,7 @@ async function createVerifiedCustomer(): Promise<TestUserSession> {
     email,
     password,
     user_type: 'customer',
+    accept_terms: true,
     full_name: 'Zainab Ahmed',
     city: 'Karachi',
     area: 'Askari 11',
@@ -108,7 +109,7 @@ test.describe.serial('Buyer / Customer Specification Complete 27-Section Audit',
 
     // Query 2 verified sellers with active products from DB
     const s1Raw = dbQuery(
-      `SELECT s.id || '|' || s.business_name || '|' || p.id FROM sellers s JOIN products p ON p.seller_id = s.id AND p.is_active = true AND p.stock_quantity >= 10 WHERE s.business_name = 'Saima''s Craft Kitchen' ORDER BY p.created_at LIMIT 1`,
+      `SELECT s.id || '|' || s.business_name || '|' || p.id FROM sellers s JOIN products p ON p.seller_id = s.id AND p.is_active = true AND p.stock_type = 'direct' AND p.stock_quantity >= 10 WHERE s.business_name = 'Saima''s Craft Kitchen' ORDER BY p.created_at LIMIT 1`,
     );
     const [s1Id, s1Name, p1Id] = s1Raw.split('|');
     seller1Id = s1Id;
@@ -116,7 +117,7 @@ test.describe.serial('Buyer / Customer Specification Complete 27-Section Audit',
     product1Id = p1Id;
 
     const s2Raw = dbQuery(
-      `SELECT s.id || '|' || s.business_name || '|' || p.id FROM sellers s JOIN products p ON p.seller_id = s.id AND p.is_active = true AND p.stock_quantity >= 10 WHERE s.business_name = 'Tahira''s Clay Pot Meetha' ORDER BY p.created_at LIMIT 1`,
+      `SELECT s.id || '|' || s.business_name || '|' || p.id FROM sellers s JOIN products p ON p.seller_id = s.id AND p.is_active = true AND p.stock_type = 'direct' AND p.stock_quantity >= 10 WHERE s.business_name = 'Tahira''s Clay Pot Meetha' ORDER BY p.created_at LIMIT 1`,
     );
     const [s2Id, s2Name, p2Id] = s2Raw.split('|');
     seller2Id = s2Id;
@@ -282,14 +283,14 @@ test.describe.serial('Buyer / Customer Specification Complete 27-Section Audit',
     await addBtn2.click();
 
     // 3. Assert Conflict Modal appears
-    await expect(page.getByRole('heading', { name: 'Start an order from a new kitchen?' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: 'Start a new tray?' })).toBeVisible({ timeout: 10000 });
     await expect(page.locator(`text=${seller2Name}`).first()).toBeVisible();
 
     await page.screenshot({
       path: path.join(ARTIFACT_SCREENSHOT_DIR, '06_cart_conflict_modal.png'),
     });
 
-    await page.getByRole('button', { name: 'Clear tray and add dish' }).click();
+    await page.getByRole('button', { name: 'Empty tray and add' }).click();
     await page.waitForTimeout(1500);
 
     // 5. Navigate to /cart and assert only Seller 2's dish is in the cart
@@ -342,6 +343,11 @@ test.describe.serial('Buyer / Customer Specification Complete 27-Section Audit',
     await page.waitForURL(/\/orders\/[a-f0-9-]+/, { timeout: 15000 });
     const orderUrl = page.url();
     const orderId = orderUrl.split('/').pop()?.split('?')[0] || '';
+
+    // Nothing is paid before the kitchen accepts; its account shows once it has.
+    await expect(page.getByRole('heading', { name: /^Waiting for (?!the kitchen).* to accept$/ })).toBeVisible({ timeout: 10000 });
+    dbQuery(`UPDATE orders SET order_status = 'confirmed' WHERE id = '${orderId}'`);
+    await page.reload();
 
     // Verify Manual Payment Card is visible
     await expect(page.locator('text=Pay Directly to').first()).toBeVisible({ timeout: 10000 });

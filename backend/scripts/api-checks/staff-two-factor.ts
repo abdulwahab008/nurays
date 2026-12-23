@@ -2,7 +2,7 @@
  * Staff two-step sign-in (SEC-3) and the order fingerprint (MONEY-7), as the outside sees them. The test server runs
  * with STAFF_2FA_REQUIRED unset (not production), so set-up is voluntary here; once on, the second step is always asked.
  */
-import { type Actor, call, login, makeKitchen, makeProduct, makeUser, ok, PASSWORD, prisma, sleep, unique } from './lib';
+import { call, makeKitchen, makeProduct, makeUser, ok, PASSWORD, prisma, sleep, unique, superAdmin } from './lib';
 import { base32Decode, hotp, stepAt } from '../../src/utils/totp';
 import type { Prisma } from '@prisma/client';
 
@@ -19,25 +19,6 @@ async function auditRows(where: Prisma.AuditLogWhereInput, atLeast = 1): Promise
   return n;
 }
 const signIn = (email: string, password = PASSWORD) => call(null, 'POST', '/auth/login', { phoneOrEmail: email, otpCodeOrPassword: password, loginMethod: 'email' });
-
-/** The database allows one super admin: reuse the one an earlier run made (it has the shared password). */
-async function superAdmin(): Promise<Actor | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const existing = await prisma.user.findFirst({ where: { staffRole: 'super_admin' }, select: { id: true, email: true, phone: true } });
-    if (!existing) {
-      try {
-        return await makeUser('admin', { staffRole: 'super_admin' });
-      } catch {
-        continue;
-      }
-    }
-    if (!existing.email?.startsWith('chk.admin.')) return null;
-    const tokens = await login(existing.email);
-    const actor: Actor = { id: existing.id, email: existing.email, phone: existing.phone, userType: 'admin', ...tokens, as: (m, p, b, o) => call(actor.access, m, p, b, o) };
-    return actor;
-  }
-  return null;
-}
 
 export default async function staffTwoFactor() {
   // 1. a staff member without it signs in as before (not required on this server) and sets it up

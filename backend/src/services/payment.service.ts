@@ -1,7 +1,8 @@
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { getGateway } from '../gateways';
-import { ONLINE_GATEWAY_METHODS, PAYABLE_STATUSES } from '../utils/paymentCustody';
+import { ONLINE_GATEWAY_METHODS, PAYABLE_STATUSES, codCollectorOf } from '../utils/paymentCustody';
+import { assertKitchenTakesCash } from './kitchen-owing.service';
 import { debitWallet, getWallet, listWalletTransactions } from './wallet.service';
 import { onlinePaymentsAvailable, startOrderCheckout } from './online-payment.service';
 
@@ -87,6 +88,16 @@ export class PaymentService {
     }
 
     if (paymentMethod === 'cod') {
+      // Switching to cash is held to the same rules as ordering with cash (order-placement.service.ts): a proven phone
+      // (audit SEC-03), and a kitchen that may still take cash when it is the one collecting it.
+      const customer = await prisma.user.findUnique({ where: { id: userId }, select: { phoneVerified: true } });
+      if (!customer?.phoneVerified) {
+        throw new AppError('Verify your phone number in your profile to pay cash on delivery.', 403, 'PHONE_VERIFICATION_REQUIRED');
+      }
+      if (codCollectorOf(order) === 'seller') {
+        const kitchens = await prisma.orderItem.findMany({ where: { orderId }, distinct: ['sellerId'], select: { sellerId: true } });
+        for (const { sellerId } of kitchens) await assertKitchenTakesCash(sellerId);
+      }
       // Only an order nobody has paid for yet: a transfer the customer reported (awaiting the
       // kitchen's confirmation, or disputed) must not be quietly turned into cash on delivery.
       const claimed = await prisma.order.updateMany({

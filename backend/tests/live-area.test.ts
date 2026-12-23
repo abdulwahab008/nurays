@@ -18,7 +18,7 @@ const live = { NOT: { community: { is: { isActive: false } } } };
 
 describe('kitchen lists', () => {
   beforeEach(() => {
-    db.seller = { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null) };
+    db.seller = { count: jest.fn(async () => 0), findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null) };
   });
 
   it('ask only for kitchens in a live area, with or without a city', async () => {

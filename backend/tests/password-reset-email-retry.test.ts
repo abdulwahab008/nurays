@@ -21,7 +21,8 @@ const db = {
       return link;
     }),
   },
-  $transaction: jest.fn(async (steps: Array<Promise<unknown>>) => Promise.all(steps)),
+  $queryRaw: jest.fn(async () => []),
+  $transaction: jest.fn(async (run: (tx: unknown) => Promise<unknown>): Promise<unknown> => run(db)),
 };
 jest.mock('../src/config/database', () => ({ __esModule: true, default: db }));
 const send = jest.fn();

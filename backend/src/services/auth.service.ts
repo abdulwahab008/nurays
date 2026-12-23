@@ -1,3 +1,4 @@
+import { termsAcceptedNow } from '../utils/terms';
 import { maskEmail } from '../utils/mask';
 import prisma from '../config/database';
 import socketManager from '../config/socket';
@@ -157,6 +158,8 @@ export class AuthService {
           emailVerified: false, // Can be verified via email verification later
           phoneVerified,
           status: 'active',
+          // The request is refused without it (registerSchema).
+          ...termsAcceptedNow(),
           profile: {
             create: {
               fullName: fullName.trim(),
@@ -286,19 +289,21 @@ export class AuthService {
       throw new AppError('Verification token expired', 400, 'TOKEN_EXPIRED');
     }
 
-    // Update verification status
-    await prisma.emailVerification.update({
-      where: { id: verification.id },
-      data: {
-        isVerified: true,
-        verifiedAt: new Date(),
-      },
-    });
-
-    // Update user email verified status
-    await prisma.user.update({
-      where: { id: verification.userId },
-      data: { emailVerified: true },
+    await prisma.$transaction(async (tx) => {
+      // The link proves the address it was sent to and no other: an account that has moved to a different address
+      // since is not verified by it (audit SEC-01). One conditional update, so a change of address at the same moment
+      // either comes first (nothing matches) or comes after and clears the flag again.
+      const proven = await tx.user.updateMany({
+        where: { id: verification.userId, email: verification.email },
+        data: { emailVerified: true },
+      });
+      if (proven.count === 0) {
+        throw new AppError('This link was sent to an address the account no longer uses. Ask for a new one.', 400, 'INVALID_TOKEN');
+      }
+      await tx.emailVerification.updateMany({
+        where: { id: verification.id },
+        data: { isVerified: true, verifiedAt: new Date() },
+      });
     });
   }
 
@@ -308,7 +313,7 @@ export class AuthService {
   async resendVerificationEmail(userId: string): Promise<void> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: { profile: true, emailVerification: true },
+      select: { id: true, email: true, emailVerified: true },
     });
 
     if (!user || !user.email) {
@@ -322,24 +327,20 @@ export class AuthService {
     // Before the old link is cancelled: an inbox only gets so many of these an hour.
     await assertVerifyMailAllowed(user.email);
 
-    // Delete old verification token if exists
-    if (user.emailVerification) {
-      await prisma.emailVerification.delete({
-        where: { userId },
-      });
-    }
-
-    // Create new verification token
+    const { email } = user;
     const verificationToken = generateVerificationToken();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-    await prisma.emailVerification.create({
-      data: {
-        userId: user.id,
-        token: verificationToken,
-        email: user.email,
-        expiresAt,
-      },
+    await prisma.$transaction(async (tx) => {
+      // The account row is locked and read again: an address change that slipped in since the read above has made its own
+      // link, and must not have it replaced by one for the old address (audit SEC-01).
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
+      const current = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+      if (current?.email !== email) {
+        throw new AppError('Your e-mail address has just changed. Please try again.', 409, 'EMAIL_CHANGED');
+      }
+      await tx.emailVerification.deleteMany({ where: { userId } });
+      await tx.emailVerification.create({ data: { userId, token: verificationToken, email, expiresAt } });
     });
 
     await queueVerificationEmail(user.id);

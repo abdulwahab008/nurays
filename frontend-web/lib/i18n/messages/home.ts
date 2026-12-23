@@ -69,6 +69,7 @@ export const homeMessages = defineMessages({
     riderPortal: 'Rider portal',
     // Header
     openNav: 'Open navigation menu',
+    menu: 'Menu',
     freshDelivery: 'Fresh delivery',
     pickup: 'Pickup',
     frozenHub: 'Frozen hub',
@@ -265,6 +266,7 @@ export const homeMessages = defineMessages({
     openHomeKitchen: 'اپنا گھریلو کچن کھولیں',
     riderPortal: 'رائیڈر پورٹل',
     openNav: 'مینو کھولیں',
+    menu: 'مینو',
     freshDelivery: 'تازہ ڈیلیوری',
     pickup: 'خود لے جائیں',
     frozenHub: 'فروزن ہب',

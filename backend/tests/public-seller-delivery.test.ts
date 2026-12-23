@@ -6,7 +6,7 @@
 jest.mock('../src/config/database', () => ({
   __esModule: true,
   default: {
-    seller: { findMany: jest.fn() },
+    seller: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn() },
     product: { groupBy: jest.fn().mockResolvedValue([]) },
     review: { groupBy: jest.fn().mockResolvedValue([]) },
     // The area's centre, for the 5 km restaurant rule: none here, so no restaurant is in range and no extra seller read.
@@ -56,7 +56,7 @@ it('quotes delivery to the chosen area for every kitchen', async () => {
     delivery: { deliverable: s.id === 'a', fee: 50, distanceKm: null, reason: null, estimatedMinMinutes: 40, estimatedMaxMinutes: 65 },
   }));
 
-  const list = await listPublicSellers({ customerCommunityId: 'gulshan' });
+  const { sellers: list } = await listPublicSellers({ customerCommunityId: 'gulshan' });
 
   expect(quote).toHaveBeenCalledTimes(2);
   expect(quote.mock.calls[0].slice(1)).toEqual([null, null, 'gulshan']);
@@ -78,7 +78,7 @@ it('passes a saved address on, and ignores coordinates that are not numbers', as
 
 it('quotes nothing when neither an area nor an address is known', async () => {
   db.seller.findMany.mockResolvedValue([row('a')]);
-  const list = await listPublicSellers({});
+  const { sellers: list } = await listPublicSellers({});
   expect(quote).not.toHaveBeenCalled();
   expect(list[0].delivery).toBeNull();
 });

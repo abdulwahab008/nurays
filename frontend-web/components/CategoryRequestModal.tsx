@@ -152,12 +152,12 @@ export function CategoryRequestModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[var(--shadow-hover)]">
+      <div role="dialog" aria-modal="true" aria-labelledby="category-request-title" className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-[var(--shadow-hover)]">
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 rounded-t-2xl">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Request New Category</h2>
+              <h2 id="category-request-title" className="text-xl font-bold text-gray-900">Request New Category</h2>
               <p className="text-sm text-gray-500 mt-1">
                 Suggest a category that&apos;s missing from our list
               </p>

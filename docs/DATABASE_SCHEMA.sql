@@ -26,6 +26,8 @@ CREATE TABLE "users" (
     "last_login_at" TIMESTAMP(3),
     "tokens_valid_after" TIMESTAMP(3),
     "notification_preferences" JSONB,
+    "terms_accepted_at" TIMESTAMP(3),
+    "terms_version" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMP(3) NOT NULL,
 

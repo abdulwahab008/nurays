@@ -6,7 +6,7 @@
 jest.mock('../src/config/database', () => ({
   __esModule: true,
   default: {
-    seller: { findMany: jest.fn(), findFirst: jest.fn() },
+    seller: { count: jest.fn().mockResolvedValue(1), findMany: jest.fn(), findFirst: jest.fn() },
     product: { groupBy: jest.fn().mockResolvedValue([]) },
     review: { groupBy: jest.fn().mockResolvedValue([]) },
   },

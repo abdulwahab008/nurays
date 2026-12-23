@@ -6,6 +6,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { DialogProvider } from "@/components/ui/Dialogs";
 import { NativeBridge } from "@/components/NativeBridge";
 import { PhoneTabBar } from "@/components/layout/PhoneTabBar";
+import { ModalFocus } from '@/components/ui/ModalFocus';
 import { ThemeSync } from "@/components/ThemeSync";
 import { AuthProvider } from "@/components/AuthProvider";
 import { RoleNotifications } from "@/components/RoleNotifications";
@@ -73,6 +74,7 @@ export default async function RootLayout({
             <DialogProvider>
               <ImageFallback />
               <NativeBridge />
+              <ModalFocus />
               <ThemeSync />
               <RoleNotifications />
               {googleClientId ? (

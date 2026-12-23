@@ -1,3 +1,4 @@
+import { customerOrderItem } from '../utils/customerOrderView';
 import { Request, Response } from 'express';
 import { qstr } from '../utils/query';
 import orderService from '../services/order.service';
@@ -35,7 +36,7 @@ export const createOrder = async (req: Request, res: Response) => {
         paymentMethod: order.paymentMethod,
         paymentStatus: order.paymentStatus,
         orderStatus: order.orderStatus,
-        items: order.items,
+        items: order.items.map(customerOrderItem),
       },
       // Payment integration would go here
       payment: {

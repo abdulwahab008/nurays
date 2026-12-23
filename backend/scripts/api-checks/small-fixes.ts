@@ -3,7 +3,7 @@
  * malformed signed file link is a 400, a token only works for what it was issued for, logging out ends
  * the session, and the audit trail can be exported without a cell that a spreadsheet would run.
  */
-import { API, call, login, makeKitchen, makeUser, ok, prisma, Reply, sleep, unique } from './lib';
+import { API, call, makeKitchen, makeUser, ok, prisma, Reply, unique, superAdmin } from './lib';
 import { purgeOldAuditLogs } from '../../src/services/audit-retention.service';
 
 /** A CSV text as rows of cells (every exported cell is quoted, a quote inside it is doubled). */
@@ -37,26 +37,6 @@ function parseCsv(text: string): string[][] {
 
 /** Cells that start the way a spreadsheet takes for a formula. */
 const formulaCells = (rows: string[][]) => rows.slice(1).flat().filter((cell) => /^[=+\-@\t\r]/.test(cell));
-
-/** Only the super admin may export the audit trail, and a database has exactly one: use the one an earlier run or another suite made. */
-async function superAdmin(): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const existing = await prisma.user.findFirst({ where: { staffRole: 'super_admin' }, select: { email: true } });
-    if (existing?.email) {
-      try {
-        return (await login(existing.email)).access;
-      } catch (err) {
-        throw new Error(`this database has a super admin that does not take the shared check password, so the audit export cannot be tried (${err instanceof Error ? err.message : err})`);
-      }
-    }
-    try {
-      return (await makeUser('admin', { staffRole: 'super_admin' })).access;
-    } catch {
-      await sleep(300); // another suite made it a moment ago
-    }
-  }
-  throw new Error('there is no super admin to export the audit trail with');
-}
 
 export default async function smallFixes() {
   const u = unique();
@@ -109,7 +89,8 @@ export default async function smallFixes() {
   // starts like a formula in every exported text column (and an e-mail address that does) goes in first.
   const refused = await (await makeUser('admin')).as('GET', '/admin/audit-logs/export');
   ok('an ordinary admin cannot export the audit trail (INSUFFICIENT_STAFF_ROLE)', refused.status === 403 && refused.code === 'INSUFFICIENT_STAFF_ROLE', refused.code);
-  const token = await superAdmin();
+  const token = (await superAdmin())?.access;
+  if (!token) throw new Error('this database has a super admin the checks cannot sign in as, so the audit export cannot be tried');
   const marker = `chk${u}`;
   const prober = await makeUser('customer');
   const email = `+${marker}@nuray.test`;

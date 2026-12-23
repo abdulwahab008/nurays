@@ -40,6 +40,37 @@ export default async function security() {
   const customerView = await placed.customer.as('GET', `/orders/${placed.orderId}`);
   ok('the customer still sees their own full order, payment fields included', customerView.status === 200 && customerView.body.data?.paymentReferenceNumber === paid.paymentReferenceNumber, customerView.code);
 
+  // what the kitchen earns, what Nuray takes, where the kitchen is and the checkout's own keys are not the customer's to see (API-01)
+  await prisma.delivery.update({ where: { id: deliveryId! }, data: { pickupAddress: 'House 4 secret lane', pickupLatitude: 24.81234567, pickupLongitude: 67.01234567 } });
+  const again = await placed.customer.as('GET', `/orders/${placed.orderId}`);
+  const internal = ['commissionRate', 'commissionAmount', 'sellerPayout', 'idempotencyKey', 'deliveryFeeBreakdown', 'sellerDeliveryCharge', 'paymentTransactionId', 'pickupLatitude', 'pickupLongitude', 'deliveryAddressSnapshot', 'changedBy', 'costPrice'];
+  const shownTo = (r: { body: any }) => internal.filter((k) => deepKeys(r.body.data).has(k));
+  ok("the customer gets no commission, payout, kitchen address or internal key of their order", again.status === 200 && shownTo(again).length === 0 && !JSON.stringify(again.body).includes('secret lane'), shownTo(again).join(','));
+  ok('and neither does the rider get the commission or the payout', !['commissionRate', 'commissionAmount', 'sellerPayout'].some((k) => riderKeys.has(k)));
+
+  // a verification link proves the address it was sent to, not one the account moved to since (SEC-01)
+  const mover = await makeUser('customer');
+  const token = randomBytes(32).toString('hex');
+  await prisma.user.update({ where: { id: mover.id }, data: { emailVerified: false, email: `victim.${unique()}@nuray.test` } });
+  await prisma.emailVerification.create({ data: { userId: mover.id, token, email: mover.email, expiresAt: new Date(Date.now() + 3_600_000) } });
+  const stale = await call(null, 'POST', '/auth/verify-email', { token });
+  const moved = await prisma.user.findUniqueOrThrow({ where: { id: mover.id }, select: { emailVerified: true, email: true } });
+  ok('a link sent to the old address does not verify the new one', stale.status === 400 && stale.code === 'INVALID_TOKEN' && !moved.emailVerified, `${stale.code} ${moved.emailVerified}`);
+  await prisma.emailVerification.update({ where: { userId: mover.id }, data: { email: moved.email! } });
+  const fresh = await call(null, 'POST', '/auth/verify-email', { token });
+  ok('a link sent to the address the account has does', fresh.status === 200 && (await prisma.user.findUniqueOrThrow({ where: { id: mover.id } })).emailVerified, fresh.code);
+
+  // an order cannot be switched to cash by someone whose phone is not proven (SEC-03)
+  const switching = await placeHomeOrder();
+  await prisma.order.update({ where: { id: switching.orderId }, data: { paymentMethod: 'bank' } });
+  await prisma.user.update({ where: { id: switching.customer.id }, data: { phoneVerified: false } });
+  const toCash = () => switching.customer.as('POST', '/payments/process', { orderId: switching.orderId, paymentMethod: 'cod' });
+  const unproven = await toCash();
+  ok('switching an order to cash without a verified phone is refused (403)', unproven.status === 403 && unproven.code === 'PHONE_VERIFICATION_REQUIRED', unproven.code);
+  await prisma.user.update({ where: { id: switching.customer.id }, data: { phoneVerified: true } });
+  const proven = await toCash();
+  ok('with a verified phone it goes through', proven.status === 200, proven.code);
+
   // 3. variants are private to the kitchen
   const kitchen = await makeKitchen();
   const productId = await makeProduct(kitchen.sellerId);

@@ -11,11 +11,10 @@ import { LoadError } from '@/components/ui/LoadError';
 import { displayRating, formatPrice } from '@/lib/utils';
 import { CoverImage } from '@/components/ui/CoverImage';
 import { Bike, Heart, MapPin, Star } from 'lucide-react';
-import { quoteOf, quoteParams, type DeliveryQuote, type QuotedSeller } from '@/components/marketplace/delivery-quote';
-import type { ApiResponse } from '@/lib/api-client';
+import { quoteOf, type DeliveryQuote } from '@/components/marketplace/delivery-quote';
+import { readAllKitchens } from '@/components/marketplace/all-kitchens';
 import { useT } from '@/lib/i18n';
 import { useAuthStore, hasSession } from '@/lib/store/auth-store';
-import { apiClient } from '@/lib/api-client';
 import { loginUrlHere } from '@/lib/auth-redirect';
 import { browseMessages, businessTypeKey } from '@/lib/i18n/messages/browse';
 import { useShallow } from 'zustand/react/shallow';
@@ -36,12 +35,7 @@ export default function FavoritesPage() {
   useEffect(() => {
     if (!areaId) return;
     let cancelled = false;
-    apiClient
-      .get<ApiResponse<QuotedSeller[]>>('/sellers', { params: { limit: 50, ...quoteParams(areaId) } })
-      .then((res) => {
-        if (!cancelled) setQuotes(Object.fromEntries((res.data?.data ?? []).map((k) => [k.id, k.delivery])));
-      })
-      .catch(() => undefined);
+    readAllKitchens(areaId, (rows) => setQuotes(Object.fromEntries(rows.map((k) => [k.id, k.delivery]))), () => cancelled).catch(() => undefined);
     return () => {
       cancelled = true;
     };

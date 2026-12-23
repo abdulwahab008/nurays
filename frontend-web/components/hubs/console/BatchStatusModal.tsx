@@ -51,10 +51,10 @@ export default function BatchStatusModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-200">
+      <div role="dialog" aria-modal="true" aria-labelledby="batch-status-title" className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-gray-200">
         <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-          <h3 className="font-bold text-gray-900 text-base">Update Batch Status: {batch.batchNumber}</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-600 text-lg leading-none">
+          <h3 id="batch-status-title" className="font-bold text-gray-900 text-base">Update Batch Status: {batch.batchNumber}</h3>
+          <button type="button" aria-label="Close" onClick={onClose} className="text-gray-500 hover:text-gray-600 text-lg leading-none">
             ✕
           </button>
         </div>

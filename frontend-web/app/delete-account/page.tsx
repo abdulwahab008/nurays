@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /** The public page the app stores link to: how an account is deleted and what is kept. */
 export default function DeleteAccountPage() {
   return (
-    <LegalPage title="Delete your account" updated="9 October 2026">
+    <LegalPage title="Delete your account" updated="23 December 2026">
       <p>You can close your Nuray account yourself, from inside the app, at any time.</p>
 
       <h2>How to delete your account</h2>
@@ -35,6 +35,12 @@ export default function DeleteAccountPage() {
       <ul>
         <li>Your name, photo, email address, phone number and password.</li>
         <li>Saved delivery addresses and map pins, your cart, favourites and notification subscriptions.</li>
+        <li>
+          The exact address, map pin, delivery notes and the account a transfer was sent from on your past orders. Only the
+          area and city stay.
+        </li>
+        <li>The chat messages, photos and voice notes you sent about an order.</li>
+        <li>A kitchen&apos;s pickup address, phone and map pin, and a rider&apos;s recorded locations.</li>
         <li>Identity documents uploaded for a kitchen or rider application.</li>
       </ul>
 
@@ -42,7 +48,8 @@ export default function DeleteAccountPage() {
       <p>
         Orders, payments, refunds, payouts and the accounting ledger are kept for the period the law requires (tax and
         consumer-protection rules), as described in the <Link href="/privacy" className="underline">Privacy Policy</Link>.
-        They no longer carry your name or contact details. Reviews you wrote stay on the kitchens&apos; pages without your name.
+        They no longer carry your name or contact details. This includes the receipt and reference number of a transfer to a
+        kitchen and the account a payout was sent to. Conversations with support are kept as well. Reviews you wrote stay on the kitchens&apos; pages without your name.
       </p>
 
       <h2>Before you delete</h2>

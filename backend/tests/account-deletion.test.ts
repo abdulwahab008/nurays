@@ -33,6 +33,10 @@ function reset(user: Record<string, unknown>, opts: { openOrders?: number; walle
     product: { updateMany: jest.fn() },
     seller: { update: jest.fn() },
     user: { update: jest.fn(async (args: any) => args) },
+    order: { updateMany: jest.fn() },
+    delivery: { updateMany: jest.fn() },
+    orderMessage: { findMany: jest.fn(async () => []), deleteMany: jest.fn() },
+    $executeRaw: jest.fn(async () => 0),
   };
   Object.assign(db, {
     user: { findUnique: jest.fn(async () => ({ id: USER, status: 'active', userType: 'customer', passwordHash: hash, seller: null, ...user })) },
@@ -116,7 +120,17 @@ describe('deleteOwnAccount', () => {
     expect(tx.rider.update).toHaveBeenCalledWith({ where: { id: 'rider-1' }, data: expect.objectContaining({ status: 'closed', isAvailable: false, licenseNumber: null, vehicleNumber: null }) });
     expect(tx.sellerDocument.deleteMany).toHaveBeenCalledWith({ where: { sellerId: 'seller-1' } });
     expect(tx.product.updateMany).toHaveBeenCalledWith({ where: { sellerId: 'seller-1' }, data: { isActive: false } });
-    expect(tx.seller.update).toHaveBeenCalledWith({ where: { id: 'seller-1' }, data: expect.objectContaining({ status: 'closed', bankAccountNumber: null, jazzcashNumber: null, easypaisaNumber: null, latitude: null, longitude: null }) });
+    expect(tx.seller.update).toHaveBeenCalledWith({ where: { id: 'seller-1' }, data: expect.objectContaining({ status: 'closed', bankAccountNumber: null, jazzcashNumber: null, easypaisaNumber: null, latitude: null, longitude: null, pickupAddress: null, pickupLandmark: null, pickupPhone: null }) });
+    // the copies on past orders and deliveries (the two raw updates are checked on a real database by scripts/api-checks/account-closure.ts)
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(2);
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { customerId: USER },
+      data: { deliveryInstructions: null, notes: null, paymentSenderName: null, paymentSenderAccount: null, paymentNotes: null },
+    });
+    expect(tx.orderMessage.deleteMany).toHaveBeenCalledWith({ where: { senderId: USER } });
+    expect(tx.delivery.updateMany).toHaveBeenCalledWith({ where: { riderId: 'rider-1' }, data: { riderLatitude: null, riderLongitude: null, riderLocationAt: null } });
+    expect(tx.delivery.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { order: { items: { some: { sellerId: 'seller-1' } } } }, data: expect.objectContaining({ pickupLatitude: null, pickupLongitude: null }) }));
+    expect(tx.rider.update.mock.calls[0][0].data).toMatchObject({ lastLatitude: null, lastLongitude: null, lastLocationAt: null });
     expect(recordAudit).toHaveBeenCalledWith(expect.objectContaining({ userId: USER, action: 'auth:ACCOUNT_DELETED' }));
   });
 });

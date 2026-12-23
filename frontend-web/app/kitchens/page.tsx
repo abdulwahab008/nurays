@@ -8,7 +8,6 @@ import { Search, Star, Clock, Bike, ShieldCheck, Heart, MapPin, Snowflake, ChefH
 import { CoverImage } from '@/components/ui/CoverImage';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
-import { apiClient, ApiResponse } from '@/lib/api-client';
 import type { PublicSellerAvailability } from '@/lib/services/seller.service';
 import { favoriteService } from '@/lib/services/favorite.service';
 import { displayRating, formatPrice } from '@/lib/utils';
@@ -16,7 +15,8 @@ import { loginUrlHere } from '@/lib/auth-redirect';
 import { useAuthStore } from '@/lib/store/auth-store';
 import { useCommunityStore } from '@/lib/store/community-store';
 import { OutsideServiceArea, useOutsideServiceArea } from '@/components/community/OutsideServiceArea';
-import { kitchensForArea, quoteOf, quoteParams, type QuotedSeller } from '@/components/marketplace/delivery-quote';
+import { kitchensForArea, quoteOf, type QuotedSeller } from '@/components/marketplace/delivery-quote';
+import { readAllKitchens } from '@/components/marketplace/all-kitchens';
 import { useT } from '@/lib/i18n';
 import { browseMessages, businessTypeKey, type BrowseT } from '@/lib/i18n/messages/browse';
 import { kitchenMessages, kitchenKey, type KitchenT } from '@/lib/i18n/messages/kitchen';
@@ -201,17 +201,27 @@ export default function KitchensDirectoryPage() {
     let cancelled = false;
     // Calls the API directly: sellerService.getPublicSellers() turns a failed request into an
     // empty list, which would wrongly tell people there are no kitchens instead of offering a retry.
-    apiClient
-      .get<ApiResponse<QuotedSeller[]>>('/sellers', { params: { limit: 50, ...quoteParams(communityId) } })
-      .then((res) => {
-        if (cancelled) return;
-        setKitchens(kitchensForArea(res.data?.data ?? [], communityId).map((s) => toKitchen(s, communityId)));
-        setStatus('ready');
+    // Every page is read (the first is shown at once), since the area, the search and the filters pick from all of them.
+    let shown = 0;
+    readAllKitchens(
+      communityId,
+      (rows) => {
+        const forArea = kitchensForArea(rows, communityId).map((s) => toKitchen(s, communityId));
+        shown = forArea.length;
+        setKitchens(forArea);
+        // Nothing for this area yet is not "none": the pages still to come may have some.
+        if (shown > 0) setStatus('ready');
+      },
+      () => cancelled,
+    )
+      .then(() => {
+        if (!cancelled) setStatus('ready');
       })
       .catch((err) => {
         if (cancelled) return;
         console.error('Failed to load kitchens directory:', err);
-        setStatus('error');
+        // What was read stays on screen; with nothing to show, say it failed.
+        if (shown === 0) setStatus('error');
       });
 
     return () => {
