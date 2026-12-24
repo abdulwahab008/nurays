@@ -20,9 +20,10 @@ export function CookingNow({ pick, tray }: { pick: CookingNowPick | null; tray: 
   return (
     <section className="max-w-[1280px] mx-auto px-4 sm:px-8 pt-6" data-testid="cooking-now">
       <h2 className="text-lg sm:text-[22px] font-semibold text-ink tracking-tight mb-3">{t('cookingNow')}</h2>
-      <div className="relative flex flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] sm:h-64 sm:flex-row">
-        <div className="aspect-video w-full shrink-0 bg-raised sm:aspect-auto sm:h-full sm:w-[42%]">
-          <CoverImage src={dish.photo ?? kitchen.coverPhoto} alt={dish.name} label={dish.name} size="lg" eager className="h-full w-full" />
+      <div className="relative flex flex-col overflow-hidden rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] sm:min-h-64 sm:flex-row">
+        {/* From sm the photo fills the side of the card whatever its own shape, so a long dish name can make the card taller. */}
+        <div className="relative aspect-video w-full shrink-0 bg-raised sm:aspect-auto sm:w-[42%]">
+          <CoverImage src={dish.photo ?? kitchen.coverPhoto} alt={dish.name} label={dish.name} size="lg" eager className="h-full w-full sm:absolute sm:inset-0" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:justify-center sm:gap-4 sm:p-8">
           <div className="flex items-start justify-between gap-3">
