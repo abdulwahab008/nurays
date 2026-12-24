@@ -12,7 +12,9 @@
    The mockups: docs/DESIGN_SYSTEM.md.
    ============================================================ */
 
-:root {
+/* `.day` hands a panel that hangs from a night block (see the dark theme below) back to the page's own theme. */
+:root,
+.day {
   /* Surfaces and text, light theme */
   --bg-page:        #F5F8F7;
   --bg-card:        #FFFFFF;
@@ -45,18 +47,25 @@
   --shadow-hover:   0 2px 4px rgba(13, 38, 36, 0.06), 0 16px 36px -14px rgba(13, 38, 36, 0.22);
   --shadow-float:   0 -8px 30px -12px rgba(13, 38, 36, 0.18);
 
+  color-scheme: light;
+}
+
+/* Not colours, so not repeated in `.day`: the Urdu page swaps these on <html>, and a panel must not swap them back. */
+:root {
   --font-display:   'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-ui:        'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono:      'Geist Mono', ui-monospace, Menlo, monospace;
 
   --ease-spring:    cubic-bezier(0.16, 1, 0.3, 1);
   --ease-smooth:    cubic-bezier(0.2, 0.6, 0.2, 1);
-
-  color-scheme: light;
 }
 
-/* The dark theme: set on <html> before the page paints (components/ThemeScript.tsx). */
-:root[data-theme="dark"] {
+/* The dark theme: set on <html> before the page paints (components/ThemeScript.tsx).
+   `.night` gives one block the same values on a light page: the customer header and the home band are night teal in
+   both themes, and every token-coloured piece inside them follows without a class of its own. */
+:root[data-theme="dark"],
+:root[data-theme="dark"] .day,
+.night {
   --bg-page:        #091614;
   --bg-card:        #10201E;
   --bg-raised:      #172C29;

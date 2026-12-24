@@ -28,16 +28,45 @@ const reasonNote = (t: HomeT, reason?: string) =>
 const WIDE_COLUMNS = ['lg:grid-cols-3', 'lg:grid-cols-3', 'lg:grid-cols-3', 'lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-6'];
 const SHORT_ROW = 3;
 
+/** The minus, count and plus of a dish that is already in the tray. */
+export function TrayStepper({ dish, tray, quantity }: { dish: HomeDish; tray: DishTray; quantity: number }) {
+  const t = useT(homeMessages);
+  return (
+    <div className="flex items-center gap-1 bg-surface p-0.5 rounded-xl shadow-md">
+      <button
+        type="button"
+        onClick={(e) => tray.remove(dish, e)}
+        aria-label={t('removeOne', { name: dish.name })}
+        className="w-10 h-10 rounded-[10px] bg-raised text-ink hover:bg-line transition-colors flex items-center justify-center"
+      >
+        <Minus className="w-4 h-4" strokeWidth={3} aria-hidden />
+      </button>
+      <span className="font-semibold text-sm text-ink min-w-5 text-center" aria-live="polite">
+        {quantity}
+      </span>
+      <button
+        type="button"
+        onClick={(e) => tray.add(dish, e)}
+        aria-label={t('addOne', { name: dish.name })}
+        className="w-10 h-10 rounded-[10px] bg-brand text-on-brand hover:bg-brand-500 transition-colors flex items-center justify-center"
+      >
+        <Plus className="w-4 h-4" strokeWidth={3} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 /**
- * One dish card (popular, order again, recommended). `note` is a small line above the name. `row` lays a card of a short
- * row (three or fewer) out sideways on a wide screen, so three cards fill the width without becoming posters.
+ * One dish tile (popular, order again, recommended): the photo and the words under it, with no frame of its own. `note`
+ * is a small line above the name. `row` lays a tile of a short row (three or fewer) out sideways on a wide screen, so
+ * three tiles fill the width without becoming posters.
  */
 export function DishCard({ dish, tray, note, row = false }: { dish: HomeDish; tray: DishTray; note?: string; row?: boolean }) {
   const t = useT(homeMessages);
   const quantity = tray.quantityOf(dish.id);
   return (
-    <div className={`group relative bg-surface rounded-[20px] border border-line hover:border-line-strong transition-colors flex flex-col overflow-hidden ${row ? 'lg:flex-row' : ''}`}>
-      <div className={`relative aspect-square overflow-hidden bg-raised ${row ? 'lg:w-40 lg:shrink-0' : ''}`}>
+    <div className={`group relative flex flex-col ${row ? 'lg:flex-row lg:gap-4' : ''}`}>
+      <div className={`relative aspect-square overflow-hidden rounded-2xl bg-raised ${row ? 'lg:w-40 lg:shrink-0' : ''}`}>
         <CoverImage
           src={dish.photo}
           alt={dish.name}
@@ -59,26 +88,8 @@ export function DishCard({ dish, tray, note, row = false }: { dish: HomeDish; tr
         )}
 
         {quantity > 0 ? (
-          <div className="absolute z-10 bottom-1.5 end-1.5 flex items-center gap-1 bg-surface p-0.5 rounded-xl shadow-md">
-            <button
-              type="button"
-              onClick={(e) => tray.remove(dish, e)}
-              aria-label={t('removeOne', { name: dish.name })}
-              className="w-10 h-10 rounded-[10px] bg-raised text-ink hover:bg-line transition-colors flex items-center justify-center"
-            >
-              <Minus className="w-4 h-4" strokeWidth={3} aria-hidden />
-            </button>
-            <span className="font-semibold text-sm text-ink min-w-5 text-center" aria-live="polite">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              onClick={(e) => tray.add(dish, e)}
-              aria-label={t('addOne', { name: dish.name })}
-              className="w-10 h-10 rounded-[10px] bg-brand text-on-brand hover:bg-brand-500 transition-colors flex items-center justify-center"
-            >
-              <Plus className="w-4 h-4" strokeWidth={3} aria-hidden />
-            </button>
+          <div className="absolute z-10 bottom-1.5 end-1.5">
+            <TrayStepper dish={dish} tray={tray} quantity={quantity} />
           </div>
         ) : (
           <button
@@ -95,10 +106,10 @@ export function DishCard({ dish, tray, note, row = false }: { dish: HomeDish; tr
         )}
       </div>
 
-      <div className="p-3 flex-1 flex flex-col gap-1">
+      <div className={`flex flex-1 flex-col gap-1 px-0.5 pt-2 ${row ? 'lg:py-1' : ''}`}>
         {note && <p className="text-[11px] font-bold text-brand-ink truncate">{note}</p>}
         <h4 className="text-sm font-semibold text-ink leading-snug line-clamp-2">
-          <Link href={`/products/${dish.id}`} className="after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand">
+          <Link href={`/products/${dish.id}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand">
             {dish.name}
           </Link>
         </h4>
