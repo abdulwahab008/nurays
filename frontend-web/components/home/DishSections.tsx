@@ -37,7 +37,7 @@ export function TrayStepper({ dish, tray, quantity }: { dish: HomeDish; tray: Di
         type="button"
         onClick={(e) => tray.remove(dish, e)}
         aria-label={t('removeOne', { name: dish.name })}
-        className="w-10 h-10 rounded-[10px] bg-raised text-ink hover:bg-line transition-colors flex items-center justify-center"
+        className="w-11 h-11 rounded-[10px] bg-raised text-ink hover:bg-line transition-colors flex items-center justify-center"
       >
         <Minus className="w-4 h-4" strokeWidth={3} aria-hidden />
       </button>
@@ -48,7 +48,7 @@ export function TrayStepper({ dish, tray, quantity }: { dish: HomeDish; tray: Di
         type="button"
         onClick={(e) => tray.add(dish, e)}
         aria-label={t('addOne', { name: dish.name })}
-        className="w-10 h-10 rounded-[10px] bg-brand text-on-brand hover:bg-brand-500 transition-colors flex items-center justify-center"
+        className="w-11 h-11 rounded-[10px] bg-brand text-on-brand hover:bg-brand-500 transition-colors flex items-center justify-center"
       >
         <Plus className="w-4 h-4" strokeWidth={3} aria-hidden />
       </button>
