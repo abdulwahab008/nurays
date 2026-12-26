@@ -171,13 +171,10 @@ function DashboardSidebarContent({ items: allItems, userType }: DashboardSidebar
 
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
 
-  const toggleExpand = (name: string, e: React.MouseEvent) => {
+  const toggleExpand = (name: string, isExpanded: boolean, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setExpandedItems((prev) => ({
-      ...prev,
-      [name]: !(prev[name] ?? true),
-    }));
+    setExpandedItems((prev) => ({ ...prev, [name]: !isExpanded }));
   };
 
   const allHrefs = items.flatMap((item) => [
@@ -264,7 +261,8 @@ function DashboardSidebarContent({ items: allItems, userType }: DashboardSidebar
                   {hasSubItems && (
                     <button
                       type="button"
-                      onClick={(e) => toggleExpand(item.name, e)}
+                      onClick={(e) => toggleExpand(item.name, isExpanded, e)}
+                      aria-expanded={isExpanded}
                       aria-label={tNav(isExpanded ? 'collapse' : 'expand', { name: label(item.name) })}
                       className="grid h-11 w-11 shrink-0 place-items-center text-muted hover:text-ink hover:bg-raised rounded-lg transition-colors cursor-pointer"
                     >
