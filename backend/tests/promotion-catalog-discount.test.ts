@@ -3,6 +3,7 @@ jest.mock('../src/config/database', () => ({
   default: {
     promotion: { findMany: jest.fn(), update: jest.fn() },
     promotionUsage: { groupBy: jest.fn(), count: jest.fn() },
+    user: { findUnique: jest.fn() },
   },
 }));
 

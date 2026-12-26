@@ -1104,6 +1104,9 @@ model PromotionUsage {
   id              String   @id @default(uuid())
   promotionId     String   @map("promotion_id")
   userId          String   @map("user_id")
+  // The customer's proven phone when they used it: a per-customer limit counts per number too, as a proven number
+  // can move to another account (audit R1-08).
+  phone           String?
   orderId         String   @map("order_id")
   discountApplied Decimal  @map("discount_applied") @db.Decimal(10, 2)
   usedAt          DateTime @default(now()) @map("used_at")
@@ -1113,6 +1116,7 @@ model PromotionUsage {
 
   @@unique([promotionId, orderId])
   @@index([promotionId, userId])
+  @@index([promotionId, phone])
   @@index([orderId])
   @@map("promotion_usages")
 }

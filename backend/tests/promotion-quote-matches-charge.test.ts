@@ -4,6 +4,7 @@ jest.mock('../src/config/database', () => ({
     product: { findMany: jest.fn() },
     promotion: { findMany: jest.fn() },
     promotionUsage: { groupBy: jest.fn() },
+    user: { findUnique: jest.fn() },
   },
 }));
 
