@@ -35,6 +35,7 @@ import { apiClient, apiErrorMessage } from '@/lib/api-client';
 import { useToast } from '@/components/ui/toast';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { DEFAULT_ADDRESS, useDeliveryEstimate } from '@/lib/hooks/use-delivery-estimate';
+import { usePromoDiscount } from '@/lib/hooks/use-promo-discount';
 import { useT } from '@/lib/i18n';
 import { getPromotionLabel, priceTray } from '@/lib/pricing';
 import { commonMessages } from '@/lib/i18n/messages/common';
@@ -324,6 +325,7 @@ export default function CartPage() {
   const discountedSubtotal = trayDeals.unitPrices.reduce((sum, unitPrice, i) => sum + unitPrice * trayItems[i].quantity, 0);
 
   const promotionSavings = hasItems ? Math.max(0, cart.summary.subtotal - discountedSubtotal) : 0;
+  const promo = usePromoDiscount({ enabled: isAuthenticated, code: appliedPromoCode, goods: discountedSubtotal });
 
   // What delivery costs is the server's to say (it depends on the kitchen, the address and the order's amount), so nothing
   // is assumed here: with no sign-in, no saved address or no answer the page says it is worked out at checkout.
@@ -376,7 +378,7 @@ export default function CartPage() {
     : areaQuoteKnown
       ? areaQuote.fee
       : 0;
-  const { gst, total: displayTotal } = orderTotals(discountedSubtotal, deliveryFee);
+  const { gst, total: displayTotal } = orderTotals(discountedSubtotal - promo.discount, deliveryFee);
 
   // Progress towards free delivery, only for a kitchen that has an order amount which waives its fee, and measured the
   // way the server measures it.
@@ -724,6 +726,13 @@ export default function CartPage() {
                   </div>
                 )}
 
+                {promo.discount > 0 && (
+                  <div className={`flex justify-between text-brand-ink transition-opacity ${promo.pending ? 'opacity-60' : ''}`} data-testid="promo-discount">
+                    <span>{t('voucherDiscount')}</span>
+                    <bdi dir="ltr">-{formatPrice(promo.discount)}</bdi>
+                  </div>
+                )}
+
                 <div className={`flex justify-between gap-3 text-muted transition-opacity ${estimatePending ? 'opacity-60' : ''}`}>
                   <span>
                     <span>{areaQuote && selectedCommunity ? tk('trayDeliveryToArea', { area: selectedCommunity.name }) : t('estimatedDelivery')}</span>
@@ -811,6 +820,9 @@ export default function CartPage() {
                         {promoValidating ? t('checking') : t('apply')}
                       </Button>
                     </div>
+                  )}
+                  {promo.error != null && (
+                    <p role="status" className="mt-1.5 text-sm text-red-700">{apiErrorMessage(promo.error, t('invalidCode'))}</p>
                   )}
                 </div>
               </div>
