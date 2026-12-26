@@ -598,7 +598,7 @@ export default function CartPage() {
 
                       {/* Dish Info */}
                       <div className="flex-1 min-w-0">
-                        <Link href={`/products/${item.product.id}`}>
+                        <Link href={`/products/${item.product.id}`} className="-my-3 block py-3">
                           <h3 className="text-base font-semibold text-ink hover:underline leading-snug">{item.product.name}</h3>
                         </Link>
 
