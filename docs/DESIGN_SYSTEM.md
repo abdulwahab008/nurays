@@ -34,7 +34,8 @@ All of it is in `frontend-web/app/globals.css`: the values once for light (`:roo
 
 ### Night blocks
 
-The customer header and the band under it on the home page are night teal in both themes. They are not written with
+The customer header and the band under it (the home page, and every page of a customer's own) are night teal in both
+themes. They are not written with
 fixed colours: the class `night` gives everything inside it the dark theme's token values, so `bg-surface`, `text-ink`,
 `bg-raised` and the rest read correctly on the dark ground with no class of their own. A panel that hangs from a night
 block (the account menu, the notification list) takes `day text-ink`, which hands it back to the page's own theme. Use
@@ -45,7 +46,8 @@ second dark block.
 
 - Plus Jakarta Sans; Noto Nastaliq Urdu for Urdu, with more line height.
 - Sizes: 36 display, 24 title, 18 heading, 16 body, 14 small, 12 label. Weight carries the hierarchy.
-- A page title (from `DashboardShell`) is 24 on a phone and 28 from `lg`; nothing on a working screen is bigger.
+- A page title (from `DashboardShell`) is 24 on a phone and 28 from `lg`; nothing on a working screen is bigger. A
+  customer's title sits in the night band and is 28 on a phone, 36 from `sm`.
 - A 4-point spacing scale; the screen edge is 16 px on a phone, 32 px on a desktop.
 - Corners: 12 (`rounded-xl`) for buttons, fields and menu rows, 16 (`rounded-2xl`) for cards, sheets and dialogs, fully
   round for chips, pills and avatars.
@@ -107,10 +109,18 @@ second dark block.
 - `components/ui/Mark.tsx`: the logo (a turquoise tile, a dark "n", a yellow dot); `public/brand/` has the same drawing
   as SVG and the web app icons as PNG. The store apps' icons and splash screens come from `mobile/assets/`
   (`mobile/scripts/make-icons.mjs`).
-- `components/layout/SiteHeader.tsx`: the header of the customer pages (home, kitchens, dishes, a kitchen's menu), a
-  night block (see "Night blocks"). Every icon button in it is 44 by 44 and `shrink-0`, so a long area name never
+- `components/layout/SiteHeader.tsx`: the header of every customer page (browsing, and their own orders, tray and
+  account), a night block (see "Night blocks"). Every icon button in it is 44 by 44 and `shrink-0`, so a long area name never
   squeezes them. On the home page it takes `band`: `components/home/HomeHero.tsx` continues it with the headline and,
-  on a phone, the search box, so the bar drops its bottom line and its own phone search.
+  on a phone, the search box, so the bar drops its bottom line and its own phone search. `DashboardShell` does the same
+  for a customer: its band carries the page's title and one line under it, hidden in print, and there is no search on a
+  phone there.
+- A customer's own pages (orders, tray, checkout, profile, addresses, saved kitchens, wallet, notifications, help): the
+  band, then the one raised card, then flat sections divided by `border-t border-line` with an 18 px heading and rows
+  divided by `divide-line`. The card is what the page is for: the orders still on their way, an order's status, the
+  tray's and checkout's summary, the person's name and photo, the address being written, the balance, the message to
+  support. A list of choices (an address, a way to pay) is rows with a radio button, not a box per choice. Notifications,
+  their settings and help are shared with kitchens, riders and hub managers, who see the same body in their own frame.
 - The home page (`app/page.tsx`, `components/home/`): the band, then the one raised card (`CookingNow`: a kitchen that
   is open now and one of its dishes), then the customer's own dishes, then the cuisines and filter chips directly above
   the kitchens they filter. A dish is a tile with no frame: the photo with 16 px corners and the words under it. A
