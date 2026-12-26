@@ -29,6 +29,8 @@ export interface SiteHeaderProps {
   search?: { value: string; onChange: (value: string) => void };
   /** Opens the tray drawer; without it the tray button goes to /cart. */
   onOpenTray?: () => void;
+  /** The home page: its night band continues the bar, so the bar has no bottom line and the band carries the phone's search. */
+  band?: boolean;
 }
 
 /** A small menu that closes on a click outside it or on Escape. */
@@ -58,7 +60,7 @@ function Popover({ button, children, label }: { button: (open: boolean, toggle: 
           role="dialog"
           aria-label={label}
           data-top-panel
-          className="absolute end-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-surface py-1 shadow-[var(--shadow-hover)]"
+          className="day absolute end-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-line bg-surface py-1 text-ink shadow-[var(--shadow-hover)]"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest('a')) setOpen(false);
           }}
@@ -74,7 +76,7 @@ function Popover({ button, children, label }: { button: (open: boolean, toggle: 
 const iconButton =
   'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink transition-colors hover:bg-raised';
 
-export function SiteHeader({ search, onOpenTray }: SiteHeaderProps) {
+export function SiteHeader({ search, onOpenTray, band = false }: SiteHeaderProps) {
   const t = useT(siteMessages);
   const [navOpen, setNavOpen] = useState(false);
   const router = useRouter();
@@ -118,7 +120,8 @@ export function SiteHeader({ search, onOpenTray }: SiteHeaderProps) {
   return (
     <>
       <UberLeftSidebar isOpen={navOpen} onClose={() => setNavOpen(false)} />
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/95 pt-(--safe-top) backdrop-blur-md">
+      {/* Night teal in both themes (`night` in globals.css): everything in the bar takes its dark-theme colours. */}
+      <header className={cn('night sticky top-0 z-40 bg-surface pt-(--safe-top) text-ink', !band && 'border-b border-line')}>
         <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-1 px-4 sm:gap-4 sm:px-8">
           <button type="button" onClick={() => setNavOpen(true)} aria-label={t('openMenu')} className={iconButton}>
             <Menu className="h-5 w-5" aria-hidden />
@@ -234,20 +237,22 @@ export function SiteHeader({ search, onOpenTray }: SiteHeaderProps) {
           </div>
         </div>
 
-        <form role="search" onSubmit={submitSearch} className="px-4 pb-3 sm:hidden">
-          <label className="relative flex items-center">
-            <span className="sr-only">{t('searchLabel')}</span>
-            <Search className="pointer-events-none absolute start-3.5 h-[18px] w-[18px] text-muted" aria-hidden />
-            <input
-              type="search"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('searchPlaceholder')}
-              className="h-12 w-full rounded-xl border border-line bg-raised ps-11 pe-4 text-base font-medium text-ink outline-none placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/30"
-            />
-          </label>
-        </form>
+        {!band && (
+          <form role="search" onSubmit={submitSearch} className="px-4 pb-3 sm:hidden">
+            <label className="relative flex items-center">
+              <span className="sr-only">{t('searchLabel')}</span>
+              <Search className="pointer-events-none absolute start-3.5 h-[18px] w-[18px] text-muted" aria-hidden />
+              <input
+                type="search"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('searchPlaceholder')}
+                className="h-12 w-full rounded-xl border border-line bg-raised ps-11 pe-4 text-base font-medium text-ink outline-none placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-3 focus:ring-brand/30"
+              />
+            </label>
+          </form>
+        )}
       </header>
     </>
   );

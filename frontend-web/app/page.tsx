@@ -21,9 +21,10 @@ import { useLocale, useT } from '@/lib/i18n';
 import { homeMessages } from '@/lib/i18n/messages/home';
 import { browseMessages } from '@/lib/i18n/messages/browse';
 import { toHomeDish, toHomeKitchen } from '@/lib/home-feed';
-import { filterKitchens, type HomeDish, type KitchenFilter } from '@/lib/home-filters';
+import { filterKitchens, pickCookingNow, type HomeDish, type KitchenFilter } from '@/lib/home-filters';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import HomeHero from '@/components/home/HomeHero';
+import { CookingNow } from '@/components/home/CookingNow';
 import FilterBar from '@/components/home/FilterBar';
 import PromoBanners from '@/components/home/PromoBanners';
 import { KitchenGrid, TrendingKitchens } from '@/components/home/KitchenSections';
@@ -143,7 +144,8 @@ export default function Home() {
     const shownAbove = new Set([...orderAgain, ...recommended].map((p) => p.id));
     return dishes.filter((d) => !shownAbove.has(d.id)).slice(0, HOME_DISH_LIMIT);
   }, [dishes, orderAgain, recommended]);
-  const firstName = user?.profile?.fullName?.trim().split(/\s+/)[0] ?? null;
+  // "Near you" needs an area: without one the list is every kitchen, wherever it is.
+  const cookingNow = useMemo(() => (selectedCommunity ? pickCookingNow(kitchens, dishes) : null), [selectedCommunity, kitchens, dishes]);
   const filtering = selectedCuisine !== '' || selectedFilter !== 'all';
   const matching = filterKitchens(kitchens, '', selectedCuisine, selectedFilter);
   const filteredKitchens = filtering ? matching : matching.slice(0, HOME_KITCHEN_LIMIT);
@@ -288,24 +290,27 @@ export default function Home() {
     <div className="min-h-screen bg-page text-ink">
       <SlideOverCartDrawer isOpen={isCartOpen} onClose={() => setIsCartOpen(false)} />
 
-      <SiteHeader
-        onOpenTray={() => setIsCartOpen(true)}
-      />
-      <HomeHero dishes={dishes} greetingName={isAuthenticated ? firstName : undefined} />
-      <FilterBar
-        selectedCuisine={selectedCuisine}
-        onSelectCuisine={setSelectedCuisine}
-        selectedFilter={selectedFilter}
-        onSelectFilter={setSelectedFilter}
-      />
-      {/* A visitor learns what Nuray is; a signed-in customer goes straight to what they order. */}
-      {!isAuthenticated && <PromoBanners />}
+      <SiteHeader onOpenTray={() => setIsCartOpen(true)} band />
+      <HomeHero dishes={dishes} signedIn={isAuthenticated} />
       {outsideServiceArea ? (
+        <>
+        {!isAuthenticated && <PromoBanners />}
         <OutsideServiceArea />
+        </>
       ) : (
         <>
+        <CookingNow pick={cookingNow} tray={dishTray} />
         <OrderAgainDishes dishes={orderAgainDishes} tray={dishTray} />
+        {/* A visitor learns what Nuray is; a signed-in customer goes straight to what they order. */}
+        {!isAuthenticated && <PromoBanners />}
         <TrendingKitchens kitchens={trendingKitchens} />
+        {/* The cuisines and the chips filter the kitchens, so they sit directly above them. */}
+        <FilterBar
+          selectedCuisine={selectedCuisine}
+          onSelectCuisine={setSelectedCuisine}
+          selectedFilter={selectedFilter}
+          onSelectFilter={setSelectedFilter}
+        />
         <KitchenGrid
           title={selectedCommunity ? t('kitchensForArea', { area: selectedCommunity.name }) : undefined}
           areaPrompt={selectedCommunity ? undefined : { text: t('chooseAreaPrompt'), action: t('chooseAreaButton'), onChoose: openSelectorModal }}
@@ -317,7 +322,6 @@ export default function Home() {
           isAuthenticated={isAuthenticated}
           favoriteKitchenIds={favoriteKitchenIds}
           onToggleFavorite={toggleFavorite}
-          phoneLimit={!filtering}
         />
         <RecommendedDishes dishes={recommendedDishes} tray={dishTray} />
         <PopularDishes dishes={popularDishes} state={dishesState} onRetry={retryDishes} tray={dishTray} />

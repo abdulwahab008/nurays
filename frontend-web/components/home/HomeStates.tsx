@@ -42,21 +42,12 @@ export function RetryButton({ onClick }: { onClick: () => void }) {
 
 export function KitchenCardSkeleton() {
   return (
-    <div aria-hidden="true" className="bg-surface rounded-[20px] border border-line overflow-hidden">
-      <div className="aspect-[16/10] w-full bg-line animate-pulse" />
-      <div className="p-4 space-y-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-line animate-pulse flex-shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <div className="h-3 w-2/3 rounded bg-line animate-pulse" />
-            <div className="h-2.5 w-1/2 rounded bg-raised animate-pulse" />
-          </div>
-        </div>
+    <div aria-hidden="true" className="flex items-center gap-3 border-t border-line py-3 sm:block sm:overflow-hidden sm:rounded-[20px] sm:border sm:bg-surface sm:py-0">
+      <div className="size-18 shrink-0 rounded-[14px] bg-line animate-pulse sm:aspect-[16/10] sm:h-auto sm:w-full sm:rounded-none" />
+      <div className="flex-1 space-y-2 sm:space-y-3 sm:p-4">
+        <div className="h-3 w-2/3 rounded bg-line animate-pulse" />
+        <div className="h-2.5 w-1/2 rounded bg-raised animate-pulse" />
         <div className="h-2.5 w-3/4 rounded bg-raised animate-pulse" />
-        <div className="pt-2.5 border-t border-line flex gap-1">
-          <div className="h-4 w-16 rounded-md bg-raised animate-pulse" />
-          <div className="h-4 w-12 rounded-md bg-raised animate-pulse" />
-        </div>
       </div>
     </div>
   );
@@ -64,14 +55,12 @@ export function KitchenCardSkeleton() {
 
 export function DishCardSkeleton() {
   return (
-    <div aria-hidden="true" className="bg-surface rounded-[20px] border border-line overflow-hidden">
-      <div className="aspect-square bg-line animate-pulse" />
-      <div className="p-3 space-y-2">
-        <div className="h-2.5 w-2/3 rounded bg-raised animate-pulse" />
+    <div aria-hidden="true">
+      <div className="aspect-square rounded-2xl bg-line animate-pulse" />
+      <div className="space-y-2 px-0.5 pt-2">
         <div className="h-3 w-full rounded bg-line animate-pulse" />
-        <div className="pt-2 border-t border-line">
-          <div className="h-3 w-1/3 rounded bg-line animate-pulse" />
-        </div>
+        <div className="h-2.5 w-2/3 rounded bg-raised animate-pulse" />
+        <div className="h-3 w-1/3 rounded bg-line animate-pulse" />
       </div>
     </div>
   );

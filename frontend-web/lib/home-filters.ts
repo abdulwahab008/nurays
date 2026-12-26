@@ -112,4 +112,22 @@ export function filterKitchens(kitchens: HomeKitchen[], search: string, cuisine:
   });
 }
 
+export interface CookingNowPick {
+  kitchen: HomeKitchen;
+  dish: HomeDish;
+}
+
+/**
+ * The home page's "Cooking now" card: the first kitchen in the list that is open and has a fresh dish among those the
+ * page shows, with that dish. Null when there is none, and the card is then left out.
+ */
+export function pickCookingNow(kitchens: HomeKitchen[], dishes: HomeDish[]): CookingNowPick | null {
+  for (const kitchen of kitchens) {
+    if (!kitchen.isOpen) continue;
+    const dish = dishes.find((d) => d.kitchenId === kitchen.id && !d.isFrozen);
+    if (dish) return { kitchen, dish };
+  }
+  return null;
+}
+
 export const formatCount = (n: number) => n.toLocaleString('en-US');

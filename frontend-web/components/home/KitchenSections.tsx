@@ -1,6 +1,6 @@
 'use client';
 
-/** The home page's kitchens: trending now, and the grid of kitchen cards with its states. */
+/** The home page's kitchens: trending now, and the list of kitchens with its states. */
 import Link from 'next/link';
 import { Flame, ChevronRight, ChefHat, Heart, Clock, ShieldCheck, MapPin, Star, Bike } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,9 @@ import { formatCount, type HomeKitchen, type LoadState } from '@/lib/home-filter
 import { KitchenCardSkeleton, RetryButton, SectionNotice } from './HomeStates';
 
 type ToggleFavorite = (kitchenId: string, e: React.MouseEvent) => void;
+
+/** One column of divided rows on a phone, a grid of cards from `sm`. */
+const KITCHEN_LIST = 'grid grid-cols-1 max-sm:border-b max-sm:border-line sm:grid-cols-2 sm:gap-6 lg:grid-cols-3';
 
 /** Most ordered from right now (recent orders count most; see backend utils/ranking.ts). Hidden until there is real recent demand. */
 export function TrendingKitchens({ kitchens: trendingKitchens }: { kitchens: HomeKitchen[] }) {
@@ -50,6 +53,7 @@ export function TrendingKitchens({ kitchens: trendingKitchens }: { kitchens: Hom
   );
 }
 
+/** A kitchen: a row with a thumbnail on a phone, a card under its cover photo from `sm`. */
 export function KitchenCard({
   kitchen,
   isFav,
@@ -60,10 +64,28 @@ export function KitchenCard({
   onToggleFavorite: ToggleFavorite;
 }) {
   const t = useT(homeMessages);
+  // The real rating, or "New" before any reviews: beside the name on a card, in the line under it on a phone row.
+  const rating = kitchen.rating ? (
+    <span
+      className="flex-shrink-0 flex items-center gap-1 text-sm font-semibold text-ink"
+      title={countLabel(t, kitchen.reviewsCount, 'reviewsOne', 'reviewsMany')}
+    >
+      <Star className="w-4 h-4 fill-accent text-accent" aria-hidden />
+      <span>{kitchen.rating}</span>
+      <span className="text-xs font-semibold text-muted">({formatCount(kitchen.reviewsCount)})</span>
+    </span>
+  ) : (
+    <span className="flex-shrink-0 px-2 py-0.5 rounded-full bg-accent-soft text-accent-soft-ink text-[11px] font-semibold">
+      {t('newBadge')}
+    </span>
+  );
+  // Deal: only when one of its dishes is really discounted.
+  const deal = kitchen.deal && <span className="px-2.5 py-1 rounded-full bg-accent text-on-accent text-[11px] font-semibold">{kitchen.deal}</span>;
+
   return (
-    <div className="group relative flex flex-col bg-surface rounded-[20px] border border-line hover:border-line-strong transition-colors duration-200 overflow-hidden">
+    <div className="group relative flex items-center gap-3 border-t border-line py-3 sm:flex-col sm:items-stretch sm:gap-0 sm:overflow-hidden sm:rounded-[20px] sm:border sm:bg-surface sm:py-0 sm:transition-colors sm:hover:border-line-strong">
       {/* The kitchen's own cover photo, nothing laid over it but the deal and the heart */}
-      <div className="relative aspect-[2/1] sm:aspect-[16/10] w-full overflow-hidden bg-raised">
+      <div className="relative size-18 shrink-0 overflow-hidden rounded-[14px] bg-raised sm:aspect-[16/10] sm:h-auto sm:w-full sm:rounded-none">
         <CoverImage
           src={kitchen.coverPhoto}
           alt={kitchen.name}
@@ -71,35 +93,16 @@ export function KitchenCard({
           size="md"
           className="w-full h-full"
         />
-
-        {/* Deal: only when one of its dishes is really discounted */}
-        {kitchen.deal && (
-          <span className="absolute top-3 start-3 px-2.5 py-1 rounded-full bg-accent text-on-accent text-[11px] font-semibold">
-            {kitchen.deal}
-          </span>
-        )}
-
-        {/* 36px to look at, 44px to tap */}
-        <button
-          type="button"
-          onClick={(e) => onToggleFavorite(kitchen.id, e)}
-          className="absolute z-10 top-1 end-1 w-11 h-11 flex items-center justify-center"
-          aria-label={isFav ? t('removeSaved') : t('saveFav')}
-          aria-pressed={isFav}
-        >
-          <span className="w-9 h-9 rounded-full bg-surface/95 flex items-center justify-center shadow-xs">
-            <Heart className={`w-4 h-4 transition-colors ${isFav ? 'fill-red-500 text-red-500' : 'text-muted'}`} aria-hidden />
-          </span>
-        </button>
+        {deal && <span className="absolute top-3 start-3 max-sm:hidden">{deal}</span>}
       </div>
 
-      <div className="p-4 flex-1 flex flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-2 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-ink flex items-center gap-1 min-w-0">
               <Link
                 href={kitchen.href}
-                className="truncate after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+                className="truncate after:absolute after:inset-0 sm:after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
               >
                 {kitchen.name}
               </Link>
@@ -107,7 +110,7 @@ export function KitchenCard({
               <ShieldCheck className="w-4 h-4 shrink-0 text-brand-ink" aria-label={kitchen.badge} />
             </h3>
             {(kitchen.chef || kitchen.area) && (
-              <p className="text-[13px] text-muted truncate flex items-center gap-1">
+              <p className="text-[13px] text-muted truncate flex items-center gap-1 max-sm:hidden">
                 {kitchen.chef && <span>{kitchen.chef}</span>}
                 {kitchen.chef && kitchen.area && <span aria-hidden>·</span>}
                 {kitchen.area && (
@@ -119,28 +122,15 @@ export function KitchenCard({
               </p>
             )}
           </div>
-
-          {/* The real rating, or "New" before any reviews */}
-          {kitchen.rating ? (
-            <span
-              className="flex-shrink-0 flex items-center gap-1 text-sm font-semibold text-ink"
-              title={countLabel(t, kitchen.reviewsCount, 'reviewsOne', 'reviewsMany')}
-            >
-              <Star className="w-4 h-4 fill-accent text-accent" aria-hidden />
-              <span>{kitchen.rating}</span>
-              <span className="text-xs font-semibold text-muted">({formatCount(kitchen.reviewsCount)})</span>
-            </span>
-          ) : (
-            <span className="flex-shrink-0 px-2 py-0.5 rounded-full bg-accent-soft text-accent-soft-ink text-[11px] font-semibold">
-              {t('newBadge')}
-            </span>
-          )}
+          <div className="max-sm:hidden">{rating}</div>
         </div>
 
         {/* The meal categories the kitchen chose */}
         {kitchen.cuisine.length > 0 && <p className="text-[13px] text-muted truncate">{kitchen.cuisine.join(' · ')}</p>}
 
-        <div className="mt-auto pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold">
+        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold sm:pt-1">
+          <div className="sm:hidden">{rating}</div>
+          {deal && <span className="sm:hidden">{deal}</span>}
           {/* Open or closed, from the kitchen's real schedule */}
           {kitchen.statusLabel && (
             <span className="flex items-center gap-1.5">
@@ -151,12 +141,12 @@ export function KitchenCard({
               >
                 {kitchen.statusLabel}
               </span>
-              {kitchen.isOpen && kitchen.closesAt && <span className="text-muted">{t('closesAt', { time: kitchen.closesAt })}</span>}
+              {kitchen.isOpen && kitchen.closesAt && <span className="text-muted max-sm:hidden">{t('closesAt', { time: kitchen.closesAt })}</span>}
               {!kitchen.isOpen && kitchen.opensAt && <span className="text-muted">{t('opensAt', { time: kitchen.opensAt })}</span>}
             </span>
           )}
           {kitchen.prepMinutes != null && (
-            <span className="flex items-center gap-1 text-muted">
+            <span className="flex items-center gap-1 text-muted max-sm:hidden">
               <Clock className="w-3.5 h-3.5" aria-hidden />
               <span>{t('minPrep', { n: kitchen.prepMinutes })}</span>
             </span>
@@ -167,10 +157,22 @@ export function KitchenCard({
               <span>{kitchen.deliveryFee}</span>
             </span>
           )}
-          {kitchen.minOrder && <span className="text-muted">{t('minOrder', { amount: kitchen.minOrder })}</span>}
+          {kitchen.minOrder && <span className="text-muted max-sm:hidden">{t('minOrder', { amount: kitchen.minOrder })}</span>}
         </div>
-
       </div>
+
+      {/* 36px to look at, 44px to tap: at the end of a phone row, over the photo on a card */}
+      <button
+        type="button"
+        onClick={(e) => onToggleFavorite(kitchen.id, e)}
+        className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center sm:absolute sm:top-1 sm:end-1"
+        aria-label={isFav ? t('removeSaved') : t('saveFav')}
+        aria-pressed={isFav}
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-full sm:bg-surface/95 sm:shadow-xs">
+          <Heart className={`h-5 w-5 transition-colors sm:h-4 sm:w-4 ${isFav ? 'fill-red-500 text-red-500' : 'text-muted'}`} aria-hidden />
+        </span>
+      </button>
     </div>
   );
 }
@@ -187,7 +189,6 @@ export function KitchenGrid({
   isAuthenticated,
   favoriteKitchenIds,
   onToggleFavorite,
-  phoneLimit,
 }: {
   /** The heading; "Home kitchens" when no area is chosen. */
   title?: string;
@@ -201,13 +202,11 @@ export function KitchenGrid({
   isAuthenticated: boolean;
   favoriteKitchenIds: Set<string>;
   onToggleFavorite: ToggleFavorite;
-  /** On a phone show only the first three cards (View all has the rest), so the dishes below are not a long scroll away. */
-  phoneLimit?: boolean;
 }) {
   const t = useT(homeMessages);
   return (
-    <section id="kitchens" className="max-w-[1280px] mx-auto px-4 sm:px-8 py-6 scroll-mt-[calc(var(--header-offset)+4.5rem)]">
-      <div className="flex items-end justify-between gap-3 mb-4">
+    <section id="kitchens" className="max-w-[1280px] mx-auto px-4 sm:px-8 pt-2 pb-6 scroll-mt-[calc(var(--header-offset)+4.5rem)]">
+      <div className="flex items-end justify-between gap-3 mb-2 sm:mb-4">
         <h2 className="text-[22px] sm:text-[28px] font-semibold text-ink tracking-tight">{title ?? t('browseHomeKitchens')}</h2>
         <Link href="/kitchens" className="shrink-0 min-h-11 text-sm font-bold text-brand-ink hover:underline flex items-center gap-1">
           <span>{t('viewAll')}</span>
@@ -228,7 +227,7 @@ export function KitchenGrid({
       )}
 
       {state === 'loading' ? (
-        <div role="status" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div role="status" className={KITCHEN_LIST}>
           <span className="sr-only">{t('loadingKitchens')}</span>
           {Array.from({ length: 6 }, (_, i) => (
             <KitchenCardSkeleton key={i} />
@@ -265,7 +264,7 @@ export function KitchenGrid({
           }
         />
       ) : (
-        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 ${phoneLimit ? 'max-sm:[&>:nth-child(n+4)]:hidden' : ''}`}>
+        <div className={KITCHEN_LIST}>
           {filteredKitchens.map((kitchen) => (
             <KitchenCard
               key={kitchen.id}
