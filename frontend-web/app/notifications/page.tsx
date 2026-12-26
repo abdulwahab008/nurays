@@ -19,13 +19,15 @@ import {
   Tag,
   Bell,
   Truck,
-  BellOff,
   X,
   CheckCheck,
+  type LucideIcon,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
 const UNDO_MS = 5000;
+
+const TYPE_ICON: Record<string, LucideIcon> = { order: Package, promo: Tag, delivery: Truck };
 
 interface Notification {
   id: string;
@@ -90,30 +92,6 @@ export default function NotificationsPage() {
     }
     loadNotifications();
   }, [isAuthenticated]);
-
-  const renderNotificationIcon = (type: string) => {
-    switch (type) {
-      case 'order':
-        return <Package className="w-5 h-5 text-brand-soft-ink" />;
-      case 'promo':
-        return <Tag className="w-5 h-5 text-accent-soft-ink" />;
-      case 'delivery':
-        return <Truck className="w-5 h-5 text-frozen-ink" />;
-      case 'system':
-      default:
-        return <Bell className="w-5 h-5 text-muted" />;
-    }
-  };
-
-  const getNotificationColor = (type: string) => {
-    const colors: Record<string, string> = {
-      order: 'bg-brand-soft border-transparent',
-      promo: 'bg-accent-soft border-transparent',
-      system: 'bg-raised border-transparent',
-      delivery: 'bg-frozen-soft border-transparent',
-    };
-    return colors[type] || 'bg-raised border-line';
-  };
 
   // The page only changes after the server has agreed, so what it shows is what the next load will show.
   const markAsRead = async (id: string) => {
@@ -264,83 +242,71 @@ export default function NotificationsPage() {
         <LoadError compact={!couldNotRead} error={loadError} onRetry={loadNotifications} title={t('loadNotificationsFailed')} className="mb-4" />
       )}
       {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand mx-auto mb-4"></div>
-            <p className="text-muted">{t('loadingNotifications')}</p>
-          </div>
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('loadingNotifications')}
         </div>
       ) : couldNotRead ? null : filteredNotifications.length === 0 ? (
-        <div className="bg-surface rounded-2xl shadow-sm border border-line p-12 text-center">
-          <div className="w-20 h-20 bg-raised rounded-full flex items-center justify-center mx-auto mb-6 text-muted">
-            <BellOff className="w-10 h-10" />
-          </div>
-          <h2 className="text-xl font-bold text-ink mb-2">
-            {filter === 'unread' ? t('allCaughtUp') : t('noNotifications')}
-          </h2>
-          <p className="text-muted">
-            {filter === 'unread'
-              ? t('readAll')
-              : t('notificationsWillAppear')}
-          </p>
+        <div className="py-12 text-center">
+          <h2 className="text-lg font-semibold text-ink mb-1">{filter === 'unread' ? t('allCaughtUp') : t('noNotifications')}</h2>
+          <p className="text-sm text-muted">{filter === 'unread' ? t('readAll') : t('notificationsWillAppear')}</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredNotifications.map((notification) => (
-            <div
-              key={notification.id}
-              className={`relative bg-surface rounded-[20px] border p-4 transition-colors hover:border-line-strong ${
-                !notification.isRead ? 'border-line border-s-4 border-s-brand' : 'border-line'
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${getNotificationColor(notification.type)}`}>
-                  {renderNotificationIcon(notification.type)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-1">
-                    <h3 dir="auto" className="min-w-0 font-semibold text-ink">
-                      {notification.link ? (
-                        <Link
-                          href={notification.link}
-                          onClick={() => {
-                            if (!notification.isRead) void markAsRead(notification.id);
-                          }}
-                          className="hover:underline after:absolute after:inset-0 after:rounded-[20px]"
-                        >
-                          {notification.title}
-                        </Link>
-                      ) : (
-                        notification.title
-                      )}
-                    </h3>
-                    <div className="relative z-10 flex items-center shrink-0 -me-2 -mt-2">
-                      {!notification.isRead && (
+        <ul className="divide-y divide-line border-y border-line">
+          {filteredNotifications.map((notification) => {
+            const Icon = TYPE_ICON[notification.type] ?? Bell;
+            return (
+              <li key={notification.id} className="relative py-4 transition-colors hover:bg-raised/60">
+                <div className="flex items-start gap-3">
+                  <span className="relative mt-0.5 shrink-0">
+                    <Icon className="w-5 h-5 text-muted" aria-hidden />
+                    {!notification.isRead && <span className="absolute -top-1 -end-1 size-2.5 rounded-full bg-brand ring-2 ring-page" aria-hidden />}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-1">
+                      <h2 dir="auto" className={`min-w-0 text-base text-ink ${notification.isRead ? 'font-medium' : 'font-semibold'}`}>
+                        {notification.link ? (
+                          <Link
+                            href={notification.link}
+                            onClick={() => {
+                              if (!notification.isRead) void markAsRead(notification.id);
+                            }}
+                            className="hover:underline after:absolute after:inset-0"
+                          >
+                            {notification.title}
+                          </Link>
+                        ) : (
+                          notification.title
+                        )}
+                      </h2>
+                      <div className="relative z-10 flex items-center shrink-0 -me-2 -mt-2">
+                        {!notification.isRead && (
+                          <button
+                            onClick={() => markAsRead(notification.id)}
+                            className="min-h-11 px-1 text-sm text-brand-ink hover:underline font-medium"
+                          >
+                            {t('markRead')}
+                          </button>
+                        )}
                         <button
-                          onClick={() => markAsRead(notification.id)}
-                          className="min-h-11 px-1 text-xs text-brand-ink hover:underline font-medium"
+                          onClick={() => deleteNotification(notification.id)}
+                          className="w-11 h-11 flex items-center justify-center rounded-xl text-muted hover:text-red-700 hover:bg-raised transition-colors"
+                          data-testid="notification-delete"
+                          title={tc('delete')}
+                          aria-label={tc('delete')}
                         >
-                          {t('markRead')}
+                          <X className="w-4 h-4" />
                         </button>
-                      )}
-                      <button
-                        onClick={() => deleteNotification(notification.id)}
-                        className="w-11 h-11 flex items-center justify-center rounded-xl text-muted hover:text-red-700 hover:bg-raised transition-colors"
-                        data-testid="notification-delete"
-                        title={tc('delete')}
-                        aria-label={tc('delete')}
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                      </div>
                     </div>
+                    <p className="text-muted text-sm"><bdi>{notification.message}</bdi></p>
+                    <p className="text-xs text-muted mt-1">{formatDateTime(notification.createdAt)}</p>
                   </div>
-                  <p dir="auto" className="text-muted text-sm">{notification.message}</p>
-                  <p className="text-xs text-muted mt-1.5">{formatDateTime(notification.createdAt)}</p>
                 </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {undoable && (
         <div

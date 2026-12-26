@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/LoadError';
+import { StatusPill, type StatusTone } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/toast';
 import { formatDateTime } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
@@ -32,15 +33,7 @@ interface TicketDetail extends TicketSummary {
   messages: TicketMessage[];
 }
 
-const statusColor = (status: string) => {
-  const map: Record<string, string> = {
-    open: 'bg-accent-soft text-accent-soft-ink',
-    in_progress: 'bg-frozen-soft text-frozen-ink',
-    resolved: 'bg-brand-soft text-brand-soft-ink',
-    closed: 'bg-raised text-ink',
-  };
-  return map[status] || 'bg-raised text-ink';
-};
+const STATUS_TONE: Record<string, StatusTone> = { open: 'waiting', in_progress: 'good', resolved: 'neutral', closed: 'ended' };
 
 export default function MyTickets() {
   const { showToast } = useToast();
@@ -102,18 +95,16 @@ export default function MyTickets() {
 
   if (selected) {
     return (
-      <div className="bg-surface rounded-2xl border border-line p-6">
-        <button onClick={() => setSelected(null)} className="text-sm text-muted hover:text-ink mb-4">
+      <div className="max-w-3xl rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] p-4 sm:p-6">
+        <button type="button" onClick={() => setSelected(null)} className="min-h-11 -mt-2 text-sm font-semibold text-brand-ink hover:underline">
           {t('backToTickets')}
         </button>
-        <div className="flex items-center gap-3 mb-1">
-          <h3 className="text-lg font-semibold text-ink">{selected.subject}</h3>
-          <span className={`px-2 py-1 rounded text-xs font-medium ${statusColor(selected.status)}`}>
-            {statusLabel(selected.status)}
-          </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
+          <h2 className="text-xl font-semibold tracking-tight text-ink break-words">{selected.subject}</h2>
+          <StatusPill tone={STATUS_TONE[selected.status]}>{statusLabel(selected.status)}</StatusPill>
         </div>
-        <p className="text-xs text-muted mb-4" data-ltr>{selected.ticketNumber}</p>
-        <p className="text-ink bg-raised rounded-xl p-4 mb-4">{selected.description}</p>
+        <p className="text-xs text-muted mb-4"><span data-ltr>{selected.ticketNumber}</span></p>
+        <p className="text-ink whitespace-pre-line break-words border-b border-line pb-4 mb-4">{selected.description}</p>
 
         <div className="space-y-4 mb-4">
           {selected.messages.map((m) => (
@@ -137,7 +128,8 @@ export default function MyTickets() {
               value={reply}
               onChange={(e) => setReply(e.target.value)}
               placeholder={t('typeReply')}
-              className="flex-1 px-4 py-2 border border-line rounded-xl bg-surface text-ink focus:ring-2 focus:ring-brand/30 focus:border-brand"
+              aria-label={t('typeReply')}
+              className="flex-1 min-w-0 h-11 px-4 border border-line-strong rounded-xl bg-surface text-ink focus:ring-2 focus:ring-brand/30 focus:border-brand"
             />
             <Button onClick={sendReply} disabled={sending || !reply.trim()}>
               {sending ? t('sendingDots') : t('send')}
@@ -157,28 +149,22 @@ export default function MyTickets() {
   }
 
   if (tickets.length === 0) {
-    return (
-      <div className="bg-surface rounded-2xl border border-line p-8 text-center">
-        <p className="text-muted">{t('noTickets')}</p>
-      </div>
-    );
+    return <p className="py-6 text-sm text-muted">{t('noTickets')}</p>;
   }
 
   return (
-    <div className="bg-surface rounded-2xl border border-line divide-y divide-line">
+    <div className="max-w-3xl divide-y divide-line border-y border-line">
       {tickets.map((ticket) => (
         <button
           key={ticket.id}
           onClick={() => openTicket(ticket.id)}
-          className="w-full text-start px-6 py-4 hover:bg-raised transition-colors flex items-center justify-between"
+          className="w-full text-start py-4 hover:bg-raised/60 transition-colors flex items-start justify-between gap-3"
         >
-          <div>
-            <p className="font-medium text-ink">{ticket.subject}</p>
-            <p className="text-xs text-muted"><span data-ltr>{ticket.ticketNumber}</span> · {formatDateTime(ticket.createdAt)}</p>
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-ink break-words">{ticket.subject}</p>
+            <p className="text-sm text-muted"><span data-ltr>{ticket.ticketNumber}</span> · {formatDateTime(ticket.createdAt)}</p>
           </div>
-          <span className={`px-2 py-1 rounded text-xs font-medium ${statusColor(ticket.status)}`}>
-            {statusLabel(ticket.status)}
-          </span>
+          <StatusPill tone={STATUS_TONE[ticket.status]}>{statusLabel(ticket.status)}</StatusPill>
         </button>
       ))}
     </div>

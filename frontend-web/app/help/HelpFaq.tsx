@@ -58,23 +58,23 @@ export function useHelpText() {
 export function HelpFaq({ headingClassName = '' }: { headingClassName?: string }) {
   const { t, rich } = useHelpText();
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {SECTIONS.map(({ title, icon: Icon, questions }) => (
         <section key={title} aria-label={t(title)}>
           <h2 className={`flex items-center gap-2 text-lg font-semibold text-ink mb-2 ${headingClassName}`}>
             <Icon className="w-5 h-5 shrink-0 text-brand-ink" aria-hidden />
             <span>{t(title)}</span>
           </h2>
-          <div className="space-y-2">
+          <div className="divide-y divide-line border-y border-line">
             {questions.map((id) => (
-              <details key={id} className="group rounded-xl border border-line bg-surface open:bg-raised/60">
-                <summary className="min-h-11 cursor-pointer list-none px-4 py-3 font-medium text-ink flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <details key={id} className="group">
+                <summary className="min-h-11 cursor-pointer list-none py-3 font-medium text-ink flex items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                   <span>{t(`${id}.q` as HelpKey)}</span>
                   <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-45">
                     +
                   </span>
                 </summary>
-                <p className="px-4 pb-4 text-[15px] leading-7 text-ink">{rich(`${id}.a` as HelpKey)}</p>
+                <p className="pb-4 text-[15px] leading-7 text-ink">{rich(`${id}.a` as HelpKey)}</p>
               </details>
             ))}
           </div>

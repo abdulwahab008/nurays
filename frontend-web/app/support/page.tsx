@@ -123,7 +123,7 @@ export default function SupportPage() {
   }, []);
 
   const fieldClass = (bad?: string) =>
-    `w-full min-h-11 px-4 py-2.5 border rounded-xl bg-surface text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand ${bad ? 'border-red-700' : 'border-line-strong'}`;
+    `w-full min-h-11 px-4 py-2.5 border rounded-xl bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand ${bad ? 'border-red-700' : 'border-line-strong'}`;
 
   return (
     <DashboardLayout
@@ -152,12 +152,12 @@ export default function SupportPage() {
       {activeTab === 'tickets' && <MyTickets />}
 
       {/* FAQ Section */}
-      {activeTab === 'faq' && <HelpFaq />}
+      {activeTab === 'faq' && <div className="max-w-3xl"><HelpFaq /></div>}
 
       {/* Contact Form */}
       {activeTab === 'contact' && (
-        <div className="bg-surface rounded-2xl border border-line p-4 sm:p-6">
-          <h3 className="text-lg font-semibold text-ink mb-1">{t('sendUsMessage')}</h3>
+        <div className="max-w-3xl rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] p-4 sm:p-6">
+          <h2 className="text-xl font-semibold tracking-tight text-ink mb-1">{t('sendUsMessage')}</h2>
           <p className="text-sm text-muted mb-5">{t('requiredNote')}</p>
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
@@ -196,7 +196,7 @@ export default function SupportPage() {
                   </option>
                 ))}
               </select>
-              {errors.orderId && <p id="support-orderId-error" className="text-xs text-red-700 mt-1">{errors.orderId}</p>}
+              {errors.orderId && <p id="support-orderId-error" className="text-sm text-red-700 mt-1">{errors.orderId}</p>}
             </div>
 
             <div>
@@ -213,7 +213,7 @@ export default function SupportPage() {
                 aria-describedby={errors.subject ? 'support-subject-error' : undefined}
                 className={fieldClass(errors.subject)}
               />
-              {errors.subject && <p id="support-subject-error" className="text-xs text-red-700 mt-1">{errors.subject}</p>}
+              {errors.subject && <p id="support-subject-error" className="text-sm text-red-700 mt-1">{errors.subject}</p>}
             </div>
 
             <div>
@@ -230,7 +230,7 @@ export default function SupportPage() {
                 aria-describedby={errors.message ? 'support-message-error' : undefined}
                 className={`${fieldClass(errors.message)} resize-none`}
               />
-              {errors.message && <p id="support-message-error" className="text-xs text-red-700 mt-1">{errors.message}</p>}
+              {errors.message && <p id="support-message-error" className="text-sm text-red-700 mt-1">{errors.message}</p>}
             </div>
 
             <div className="flex gap-3 pt-2">
