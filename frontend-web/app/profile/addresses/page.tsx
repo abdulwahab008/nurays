@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import { userProfileService, Address } from '@/lib/services/user-profile.service';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/LoadError';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/toast';
 import { useDialogs } from '@/components/ui/Dialogs';
 import { apiErrorMessage } from '@/lib/api-client';
@@ -28,10 +29,7 @@ const LocationMap = dynamic(() => import('@/components/ui/LocationMap'), {
   ssr: false,
   loading: () => (
     <div className="bg-raised rounded-xl flex items-center justify-center h-[300px]">
-      <div className="text-center">
-        <div className="w-12 h-12 border-4 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <MapLoading />
-      </div>
+      <MapLoading />
     </div>
   ),
 });
@@ -46,21 +44,16 @@ import {
   X,
   Navigation,
   Map as MapIcon,
-  Tag,
   Star,
   Trash2,
-  Mail,
-  Lightbulb,
-  Bell,
-  FileText,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 
 // Address type labels with icons (label is what the API stores; labelKey is what we show)
 const addressTypes = [
-  { id: 'home', label: 'Home', labelKey: 'type.home', icon: Home, color: 'bg-brand-soft text-brand-soft-ink' },
-  { id: 'work', label: 'Work', labelKey: 'type.work', icon: Briefcase, color: 'bg-accent-soft text-accent-soft-ink' },
-  { id: 'other', label: 'Other', labelKey: 'type.other', icon: MapPin, color: 'bg-raised text-ink' },
+  { id: 'home', label: 'Home', labelKey: 'type.home', icon: Home },
+  { id: 'work', label: 'Work', labelKey: 'type.work', icon: Briefcase },
+  { id: 'other', label: 'Other', labelKey: 'type.other', icon: MapPin },
 ] as const;
 
 // Popular areas by city for quick selection
@@ -387,11 +380,9 @@ export default function AddressesPage() {
         subtitle={t('manageDeliveryAddresses')}
         userType="customer"
       >
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand mx-auto mb-4"></div>
-            <p className="text-muted">{t('loadingAddresses')}</p>
-          </div>
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('loadingAddresses')}
         </div>
       </DashboardLayout>
     );
@@ -405,7 +396,7 @@ export default function AddressesPage() {
     >
       {!showAddForm && addresses.length > 0 && (
         <div className="flex justify-end mb-4">
-          <Button onClick={() => openNewForm()} className="min-h-11 rounded-xl">
+          <Button onClick={() => openNewForm()}>
             <Plus className="w-4 h-4" />
             {t('addNewAddress')}
           </Button>
@@ -414,35 +405,27 @@ export default function AddressesPage() {
 
       {/* Add/Edit Address Form */}
       {showAddForm && (
-        <div className="bg-surface rounded-[20px] border border-line mb-6 overflow-hidden">
-          {/* Form Header */}
-          <div className="border-b border-line px-5 sm:px-6 py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-brand-soft text-brand-soft-ink rounded-xl flex items-center justify-center">
-                  {editingAddress ? <Pencil className="w-5 h-5" /> : <MapPin className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h2 className="font-semibold text-lg text-ink">{editingAddress ? t('editAddress') : t('addNewAddress')}</h2>
-                  <p className="text-sm text-muted">{t('fillLocationDetails')}</p>
-                </div>
-              </div>
-              <button
-                onClick={resetForm}
-                aria-label={tc('close')}
-                className="w-10 h-10 bg-raised hover:bg-line text-ink rounded-xl flex items-center justify-center transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        <div className="mb-8 rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)]">
+          <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-ink">{editingAddress ? t('editAddress') : t('addNewAddress')}</h2>
+              <p className="text-sm text-muted">{t('fillLocationDetails')}</p>
             </div>
+            <button
+              type="button"
+              onClick={resetForm}
+              aria-label={tc('close')}
+              className="size-11 shrink-0 rounded-xl text-muted hover:bg-raised hover:text-ink flex items-center justify-center transition-colors"
+            >
+              <X className="w-5 h-5" aria-hidden />
+            </button>
           </div>
 
-          <div className="p-6">
+          <div className="p-4 sm:p-6">
             {/* Quick Location Options */}
             <div className="mb-6">
               <div ref={pinRef} className="mb-3">
-                <p className="text-sm font-semibold text-ink flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-brand-ink" />
+                <p className="text-sm font-semibold text-ink">
                   {t('pinStepTitle')} <span className="text-red-700" aria-hidden>*</span>
                 </p>
                 <p className="text-xs text-muted mt-0.5">{t('pinStepHint')}</p>
@@ -452,39 +435,18 @@ export default function AddressesPage() {
                   </p>
                 )}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={detectCurrentLocation}
-                  disabled={detectingLocation}
-                  className="flex items-center gap-3 p-4 bg-surface border border-line rounded-2xl hover:border-brand hover:bg-brand-soft/40 transition-colors group"
-                >
-                  <div className="w-10 h-10 bg-brand text-on-brand rounded-xl flex items-center justify-center">
-                    {detectingLocation ? (
-                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    ) : (
-                      <Navigation className="w-5 h-5" />
-                    )}
-                  </div>
-                  <div className="text-start">
-                    <p className="font-bold text-ink">{t('useCurrentLocation')}</p>
-                    <p className="text-xs text-muted">{t('autoDetectGps')}</p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowMap(!showMap)}
-                  className="flex items-center gap-3 p-4 bg-surface border border-line rounded-2xl hover:border-brand hover:bg-brand-soft/40 transition-colors group"
-                >
-                  <div className="w-10 h-10 bg-brand-soft text-brand-soft-ink rounded-xl flex items-center justify-center">
-                    <MapIcon className="w-5 h-5" />
-                  </div>
-                  <div className="text-start">
-                    <p className="font-bold text-ink">{t('pickFromMap')}</p>
-                    <p className="text-xs text-muted">{t('selectVisually')}</p>
-                  </div>
-                </button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={detectCurrentLocation} disabled={detectingLocation} title={t('autoDetectGps')}>
+                  {detectingLocation ? (
+                    <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+                  ) : (
+                    <Navigation className="w-4 h-4" aria-hidden />
+                  )}
+                  {t('useCurrentLocation')}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setShowMap(!showMap)} aria-expanded={showMap}>
+                  <MapIcon className="w-4 h-4" aria-hidden /> {t('pickFromMap')}
+                </Button>
               </div>
             </div>
 
@@ -522,7 +484,7 @@ export default function AddressesPage() {
                   <button
                     type="button"
                     onClick={() => setShowMap(false)}
-                    className="text-sm text-brand-ink font-semibold hover:text-brand-ink flex items-center gap-1"
+                    className="min-h-11 shrink-0 text-sm text-brand-ink font-semibold hover:underline flex items-center gap-1"
                   >
                     <Check className="w-4 h-4" /> {t('confirmLocation')}
                   </button>
@@ -532,29 +494,23 @@ export default function AddressesPage() {
 
             {/* Address Type Selection */}
             <div className="mb-6">
-              <p className="text-sm font-semibold text-ink mb-3 flex items-center gap-1.5">
-                <Tag className="w-4 h-4 text-brand-ink" /> {t('addressType')}
-              </p>
-              <div className="flex gap-3">
+              <p className="text-sm font-semibold text-ink mb-2">{t('addressType')}</p>
+              <div role="group" aria-label={t('addressType')} className="flex flex-wrap gap-2">
                 {addressTypes.map((type) => {
                   const TypeIcon = type.icon;
+                  const selected = formData.label === type.id;
                   return (
                     <button
                       key={type.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setFormData({ ...formData, label: type.id })}
-                      className={`flex-1 p-4 rounded-xl border-2 transition-colors ${
-                        formData.label === type.id
-                          ? `border-brand bg-brand-50`
-                          : 'border-line hover:border-line-strong bg-surface'
+                      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                        selected ? 'border-brand bg-brand-soft text-brand-soft-ink' : 'border-line-strong text-ink hover:bg-raised'
                       }`}
                     >
-                      <div className={`w-10 h-10 ${type.color} rounded-xl flex items-center justify-center mx-auto mb-2`}>
-                        <TypeIcon className="w-5 h-5" />
-                      </div>
-                      <p className={`font-semibold text-sm ${
-                        formData.label === type.id ? 'text-brand-ink' : 'text-ink'
-                      }`}>{t(type.labelKey)}</p>
+                      <TypeIcon className="w-4 h-4" aria-hidden />
+                      {t(type.labelKey)}
                     </button>
                   );
                 })}
@@ -691,7 +647,7 @@ export default function AddressesPage() {
               </div>
 
               {/* Set as Default */}
-              <div className="flex items-center p-4 bg-raised rounded-2xl">
+              <div className="flex items-center">
                 <input
                   type="checkbox"
                   id="isDefault"
@@ -707,18 +663,10 @@ export default function AddressesPage() {
 
               {/* Submit Buttons */}
               <div className="flex gap-3 pt-2">
-                <Button
-                  type="button"
-                  onClick={resetForm}
-                  className="flex-1 bg-surface border border-line-strong hover:bg-raised text-ink h-12 font-bold"
-                >
+                <Button type="button" variant="outline" onClick={resetForm} className="flex-1">
                   {tc('cancel')}
                 </Button>
-                <Button 
-                  type="submit" 
-                  className="flex-1 bg-brand hover:bg-brand-500 text-on-brand h-12 font-semibold flex items-center justify-center gap-2"
-                >
-                  {editingAddress ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                <Button type="submit" className="flex-1">
                   {editingAddress ? t('updateAddress') : t('saveAddress')}
                 </Button>
               </div>
@@ -732,157 +680,92 @@ export default function AddressesPage() {
         <LoadError error={loadError} onRetry={loadAddresses} title={t('addressesLoadFailed')} />
       ) : addresses.length === 0 ? (
         showAddForm ? null : (
-        <div className="bg-surface rounded-[24px] border border-dashed border-line-strong p-10 sm:p-12 text-center">
-          <div className="w-20 h-20 bg-brand-soft rounded-2xl flex items-center justify-center mx-auto mb-5 text-brand-soft-ink">
-            <MapPin className="w-10 h-10" />
-          </div>
-          <h2 className="text-2xl font-semibold text-ink mb-2">{t('noAddresses')}</h2>
-          <p className="text-muted mb-6 max-w-md mx-auto">
-            {t('noAddressesDesc')}
-          </p>
-          <Button 
-            onClick={() => openNewForm()}
-            className="bg-brand hover:bg-brand-500 text-on-brand h-12 px-6 font-semibold flex items-center gap-2 mx-auto"
-          >
-            <Plus className="w-4 h-4" /> {t('addFirstAddress')}
+        <div className="py-10 text-center">
+          <h2 className="text-xl font-semibold text-ink mb-2">{t('noAddresses')}</h2>
+          <p className="text-sm text-muted mb-6 max-w-md mx-auto">{t('noAddressesDesc')}</p>
+          <Button onClick={() => openNewForm()}>
+            <Plus className="w-4 h-4" aria-hidden /> {t('addFirstAddress')}
           </Button>
         </div>
         )
       ) : (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="font-bold text-ink">{t('savedAddressesCount', { count: addresses.length })}</h3>
-          </div>
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight text-ink">{t('savedAddressesCount', { count: addresses.length })}</h2>
+          <ul className="divide-y divide-line border-y border-line">
             {addresses.map((address) => {
-              const typeInfo = addressTypes.find(a => a.id === address.label?.toLowerCase() || a.label.toLowerCase() === address.label?.toLowerCase()) || addressTypes[2];
-              const TypeIcon = typeInfo.icon;
+              const TypeIcon = (addressTypes.find((a) => a.id === address.label?.toLowerCase()) ?? addressTypes[2]).icon;
               return (
-                <div
-                  key={address.id}
-                  className={`bg-surface rounded-[20px] overflow-hidden border transition-colors group ${
-                    address.isDefault ? 'border-brand' : 'border-line hover:border-line-strong'
-                  }`}
-                >
-                  {/* Card Header */}
-                  <div className={`px-5 py-3 flex items-center justify-between ${
-                    address.isDefault ? 'bg-brand-soft/50' : 'bg-raised'
-                  }`}>
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 ${typeInfo.color} rounded-xl flex items-center justify-center`}>
-                        <TypeIcon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-ink capitalize">{addressLabel(address.label) || t('address')}</h4>
-                        {address.isDefault && (
-                          <span className="text-xs bg-brand text-on-brand px-2 py-0.5 rounded-full font-bold flex items-center gap-1 mt-0.5">
-                            <Check className="w-3 h-3" /> {t('default')}
-                          </span>
-                        )}
-                      </div>
+                <li key={address.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-4">
+                  <TypeIcon className="mt-0.5 w-5 h-5 shrink-0 text-muted" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold text-ink capitalize">{addressLabel(address.label) || t('address')}</h3>
+                      {address.isDefault && <StatusPill tone="good">{t('default')}</StatusPill>}
                     </div>
-                    
+                    <p className="text-sm text-ink break-words"><bdi>{[address.houseNumber, address.addressLine1].filter(Boolean).join(', ')}</bdi></p>
+                    {address.addressLine2 && <p className="text-sm text-muted">{address.addressLine2}</p>}
+                    <p className="text-sm text-muted">{address.area}, {address.city}{address.postalCode ? ` ${address.postalCode}` : ''}</p>
+                    {address.landmark && <p className="text-sm text-muted">{address.landmark}</p>}
                     {!address.coordinates && (
-                      <button type="button" onClick={() => { handleEditAddress(address); setShowMap(true); }} className="min-h-11 text-xs bg-accent-soft text-accent-soft-ink px-3 rounded-full font-semibold" data-testid="address-no-pin">{t('noPinBadge')}</button>
-                    )}
-                    {/* Action Buttons */}
-                    <div className="flex items-center gap-1">
-                      {!address.isDefault && (
-                        <button 
-                          onClick={() => handleSetDefault(address.id)}
-                          className="w-11 h-11 flex items-center justify-center text-muted hover:text-brand-ink hover:bg-raised rounded-xl transition-colors"
-                          title={t('setAsDefault')}
-                          aria-label={t('setAsDefault')}
-                        >
-                          <Star className="w-4 h-4 text-accent" />
-                        </button>
-                      )}
-                      <button 
-                        onClick={() => handleEditAddress(address)}
-                        className="w-11 h-11 flex items-center justify-center text-muted hover:text-ink hover:bg-raised rounded-xl transition-colors"
-                        title={tc('edit')}
-                        aria-label={tc('edit')}
+                      <button
+                        type="button"
+                        onClick={() => { handleEditAddress(address); setShowMap(true); }}
+                        className="mt-1.5 inline-flex min-h-11 items-center rounded-full bg-accent-soft px-4 text-sm font-semibold text-accent-soft-ink"
+                        data-testid="address-no-pin"
                       >
-                        <Pencil className="w-4 h-4 text-muted" />
+                        {t('noPinBadge')}
                       </button>
-                      <button 
-                        onClick={() => handleDeleteAddress(address.id)}
-                        className="w-11 h-11 flex items-center justify-center text-muted hover:text-red-700 hover:bg-red-50 rounded-xl transition-colors"
-                        title={tc('delete')}
-                        aria-label={tc('delete')}
-                      >
-                        <Trash2 className="w-4 h-4 text-red-600" />
-                      </button>
-                    </div>
-                  </div>
-                  
-                  {/* Card Body */}
-                  <div className="p-5">
-                    <div className="space-y-1 text-ink">
-                      <p className="font-medium">{[address.houseNumber, address.addressLine1].filter(Boolean).join(', ')}</p>
-                      {address.addressLine2 && <p className="text-muted">{address.addressLine2}</p>}
-                      <p className="text-muted">{address.area}, {address.city}</p>
-                    </div>
-                    
-                    {(address.landmark || address.postalCode) && (
-                      <div className="mt-4 pt-4 border-t border-line flex flex-wrap gap-2">
-                        {address.landmark && (
-                          <span className="inline-flex items-center gap-1.5 text-xs bg-raised text-muted px-3 py-1.5 rounded-lg">
-                            <MapPin className="w-3.5 h-3.5 text-muted shrink-0" /> {address.landmark}
-                          </span>
-                        )}
-                        {address.postalCode && (
-                          <span className="inline-flex items-center gap-1.5 text-xs bg-raised text-muted px-3 py-1.5 rounded-lg">
-                            <Mail className="w-3.5 h-3.5 text-muted shrink-0" /> {address.postalCode}
-                          </span>
-                        )}
-                      </div>
                     )}
                   </div>
-                </div>
+                  <div className="ms-auto flex items-center">
+                    {!address.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefault(address.id)}
+                        className="size-11 flex items-center justify-center rounded-xl text-muted hover:bg-raised hover:text-ink transition-colors"
+                        title={t('setAsDefault')}
+                        aria-label={t('setAsDefault')}
+                      >
+                        <Star className="w-4 h-4" aria-hidden />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleEditAddress(address)}
+                      className="size-11 flex items-center justify-center rounded-xl text-muted hover:bg-raised hover:text-ink transition-colors"
+                      title={tc('edit')}
+                      aria-label={tc('edit')}
+                    >
+                      <Pencil className="w-4 h-4" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAddress(address.id)}
+                      className="size-11 flex items-center justify-center rounded-xl text-muted hover:bg-red-50 hover:text-red-700 transition-colors"
+                      title={tc('delete')}
+                      aria-label={tc('delete')}
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden />
+                    </button>
+                  </div>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
-      {/* Tips Section */}
-      <div className="mt-8 bg-surface rounded-[20px] p-5 sm:p-6 border border-line">
-        <h3 className="font-semibold text-ink mb-4 flex items-center gap-2">
-          <Lightbulb className="w-5 h-5 text-accent" /> {t('tipsTitle')}
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 bg-brand-soft rounded-xl flex items-center justify-center flex-shrink-0 text-brand-soft-ink">
-              <MapPin className="w-4 h-4" />
+      <section className="mt-10">
+        <h2 className="text-base font-semibold text-ink">{t('tipsTitle')}</h2>
+        <dl className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8 text-sm">
+          {([['tipLandmarks', 'tipLandmarksDesc'], ['tipPhone', 'tipPhoneDesc'], ['tipInstructions', 'tipInstructionsDesc']] as const).map(([title, text]) => (
+            <div key={title}>
+              <dt className="font-semibold text-ink">{t(title)}</dt>
+              <dd className="text-muted">{t(text)}</dd>
             </div>
-            <div>
-              <p className="font-bold text-ink text-sm">{t('tipLandmarks')}</p>
-              <p className="text-xs text-muted">{t('tipLandmarksDesc')}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 bg-brand-soft rounded-xl flex items-center justify-center flex-shrink-0 text-brand-soft-ink">
-              <Bell className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="font-bold text-ink text-sm">{t('tipPhone')}</p>
-              <p className="text-xs text-muted">{t('tipPhoneDesc')}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 bg-brand-soft rounded-xl flex items-center justify-center flex-shrink-0 text-brand-soft-ink">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="font-bold text-ink text-sm">{t('tipInstructions')}</p>
-              <p className="text-xs text-muted">{t('tipInstructionsDesc')}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+          ))}
+        </dl>
+      </section>
     </DashboardLayout>
   );
 }
-

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { userProfileService, UserProfile, type Address } from '@/lib/services/user-profile.service';
 import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/LoadError';
+import { StatusPill } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/toast';
 import { useAuthStore, hasSession } from '@/lib/store/auth-store';
 import { RiderVehicleCard } from '@/components/profile/RiderVehicleCard';
@@ -23,11 +24,9 @@ import { accountMessages } from '@/lib/i18n/messages/account';
 import {
   Store,
   Bike,
-  ShoppingCart,
   Camera,
   MapPin,
   BarChart3,
-  Check,
   Heart,
   Wallet,
   Bell,
@@ -69,6 +68,11 @@ export default function ProfilePage() {
   const isHubManager = (user?.userType ?? user?.user_type) === 'hub_manager';
   const sidebarItems = isRider ? RIDER_SIDEBAR_ITEMS : isHubManager ? HUB_MANAGER_SIDEBAR_ITEMS : undefined;
   const layoutRole = isRider ? 'rider' : isHubManager ? 'hub_manager' : 'customer';
+  // The settings sections are shared with the rider's and kitchen's settings, still boxed there. A customer's page
+  // takes the boxes off from here; once those screens are flat too, move this into the sections themselves.
+  const flat = layoutRole === 'customer';
+  const flatSections =
+    'space-y-0 [&>*]:rounded-none [&>*]:border-0 [&>*]:border-t [&>*]:border-line [&>*]:bg-transparent [&>*]:px-0 [&>*]:py-6 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0';
 
   // A new photo is uploaded (resized by the server), then set as the profile picture.
   const changePhoto = async (file: File) => {
@@ -124,11 +128,9 @@ export default function ProfilePage() {
         sidebarItems={sidebarItems}
         userType={layoutRole}
       >
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand mx-auto mb-4"></div>
-            <p className="text-muted">{t('loadingProfile')}</p>
-          </div>
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('loadingProfile')}
         </div>
       </DashboardLayout>
     );
@@ -151,52 +153,29 @@ export default function ProfilePage() {
       sidebarItems={sidebarItems}
       userType={layoutRole}
     >
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Profile Card - Left Side */}
+      <div className={`grid grid-cols-1 lg:grid-cols-3 gap-6 ${flat ? 'lg:gap-10' : ''}`}>
         <div className="lg:col-span-1">
-          <div className="bg-surface rounded-[20px] border border-line overflow-hidden">
-            {/* Avatar & Basic Info */}
-            <div className="px-6 py-6 text-center">
-              <div className="w-20 h-20 bg-surface rounded-full mx-auto mb-4 flex items-center justify-center overflow-hidden">
-                {profile?.profile?.avatarUrl ? (
-                  <img
-                    src={profile.profile.avatarUrl}
-                    alt={profile.profile.fullName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-brand flex items-center justify-center">
-                    <span className="text-3xl font-semibold text-on-brand">
-                      {profile?.profile?.fullName?.charAt(0).toUpperCase() || 'U'}
-                    </span>
-                  </div>
-                )}
+          <div className={`rounded-[20px] border border-line bg-surface p-5 ${flat ? 'shadow-[var(--shadow-card)]' : ''}`}>
+            <div className="flex items-center gap-4">
+              {profile?.profile?.avatarUrl ? (
+                <img src={profile.profile.avatarUrl} alt={profile.profile.fullName} className="size-16 shrink-0 rounded-full object-cover" />
+              ) : (
+                <div aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-full bg-brand text-2xl font-semibold text-on-brand">
+                  {profile?.profile?.fullName?.charAt(0).toUpperCase() || 'U'}
+                </div>
+              )}
+              <div className="min-w-0">
+                <h2 className="text-xl font-semibold tracking-tight text-ink break-words">{profile?.profile?.fullName || t('user')}</h2>
+                <p className="text-sm text-muted break-words">{profile?.email || profile?.phone || t('role.customer')}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden">
+                  {profile?.userType && profile.userType !== 'customer' && (
+                    <StatusPill>{roleLabel(profile.userType)}</StatusPill>
+                  )}
+                  {profile?.emailVerified && <StatusPill tone="good">{t('verified')}</StatusPill>}
+                </div>
               </div>
-              <h3 className="text-xl font-semibold text-ink mb-1">
-                {profile?.profile?.fullName || t('user')}
-              </h3>
-              <p className="text-muted text-sm mb-4">
-                {profile?.email || profile?.phone || t('role.customer')}
-              </p>
-              <div className="flex items-center justify-center gap-2 mb-4">
-                {profile?.userType && profile.userType !== 'customer' && (
-                <span className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 ${
-                  profile?.userType === 'seller'
-                    ? 'bg-accent-soft text-accent-soft-ink'
-                    : profile?.userType === 'rider'
-                    ? 'bg-frozen-soft text-frozen-ink'
-                    : 'bg-brand-soft text-brand-soft-ink'
-                }`}>
-                  {profile?.userType === 'seller' ? <Store className="w-3.5 h-3.5" /> : profile?.userType === 'rider' ? <Bike className="w-3.5 h-3.5" /> : <ShoppingCart className="w-3.5 h-3.5" />}
-                  <span className="capitalize">{roleLabel(profile?.userType)}</span>
-                </span>
-                )}
-                {profile?.emailVerified && (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-brand text-on-brand flex items-center gap-1">
-                    <Check className="w-3 h-3" /> {t('verified')}
-                  </span>
-                )}
-              </div>
+            </div>
+            <div className="mt-4">
               <input
                 ref={photoInputRef}
                 type="file"
@@ -209,7 +188,7 @@ export default function ProfilePage() {
               />
               <Button
                 variant="outline"
-                className="w-full min-h-11"
+                className="w-full"
                 disabled={uploadingPhoto}
                 onClick={() => photoInputRef.current?.click()}
               >
@@ -219,8 +198,8 @@ export default function ProfilePage() {
           </div>
 
           {/* Everything else a customer keeps here: on a phone the tab bar has only Home, Orders, Tray and Profile. */}
-          <nav aria-labelledby="quick-links" className="bg-surface rounded-[20px] border border-line p-2 mt-6">
-            <h3 id="quick-links" className="sr-only">{t('quickLinks')}</h3>
+          <nav aria-labelledby="quick-links" className={`mt-6 ${flat ? 'border-y border-line' : 'rounded-[20px] border border-line bg-surface p-2'}`}>
+            <h2 id="quick-links" className="sr-only">{t('quickLinks')}</h2>
             <ul className="divide-y divide-line">
               {(isRider ? [
                 { href: '/riders/settings', icon: Settings, label: t('riderSettings') },
@@ -242,9 +221,9 @@ export default function ProfilePage() {
                   : { href: '/sellers/register', icon: Store, label: t('becomeSeller') },
               ]).map(({ href, icon: Icon, label }) => (
                 <li key={href}>
-                  <Link href={href} className="flex items-center gap-3 min-h-12 px-3 rounded-xl hover:bg-raised transition-colors">
+                  <Link href={href} className={`flex items-center gap-3 min-h-12 transition-colors ${flat ? 'hover:text-brand-ink' : 'px-3 rounded-xl hover:bg-raised'}`}>
                     <Icon className="w-5 h-5 text-muted shrink-0" aria-hidden />
-                    <span className="flex-1 font-medium text-ink">{label}</span>
+                    <span className="flex-1 font-medium">{label}</span>
                     <ChevronRight className="rtl:-scale-x-100 w-4 h-4 text-muted" aria-hidden />
                   </Link>
                 </li>
@@ -253,8 +232,7 @@ export default function ProfilePage() {
           </nav>
         </div>
 
-        {/* Main Content - Right Side */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className={`lg:col-span-2 ${flat ? flatSections : 'space-y-6'}`}>
           {profile && <PersonalInfoSection profile={profile} defaultAddress={defaultAddress} onReload={loadProfile} onSaved={setProfile} />}
 
           {isRider && <RiderVehicleCard />}
