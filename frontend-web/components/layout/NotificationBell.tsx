@@ -29,9 +29,9 @@ interface BellNotification {
 
 const iconButton = 'relative grid h-11 w-11 shrink-0 place-items-center rounded-lg transition-colors';
 // On a phone the panel spans the screen under the bar (anchored to the button it would run off the edge); from sm it hangs
-// under its button.
+// under its button. `day`: under the night header it keeps the page's own theme.
 const panel =
-  'fixed inset-x-3 top-[calc(var(--header-offset)+0.5rem)] sm:absolute sm:inset-x-auto sm:top-full sm:end-0 sm:mt-2 sm:w-96 bg-surface rounded-2xl shadow-[var(--shadow-hover)] border border-line z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150';
+  'day text-ink fixed inset-x-3 top-[calc(var(--header-offset)+0.5rem)] sm:absolute sm:inset-x-auto sm:top-full sm:end-0 sm:mt-2 sm:w-96 bg-surface rounded-2xl shadow-[var(--shadow-hover)] border border-line z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150';
 
 function NotificationIcon({ type }: { type?: string }) {
   switch (type) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterKitchens, isKitchenFilter, matchesText, parseStats, type HomeKitchen } from '../../lib/home-filters.ts';
+import { filterKitchens, isKitchenFilter, matchesText, parseStats, pickCookingNow, type HomeDish, type HomeKitchen } from '../../lib/home-filters.ts';
 
 const kitchen = (over: Partial<HomeKitchen>): HomeKitchen => ({
   id: 'k',
@@ -52,6 +52,33 @@ test('the search box and the cuisine both narrow the list, and "frozen" finds ki
   assert.deepEqual(ids(filterKitchens(all, 'house', 'karahi', 'all')), []);
   assert.equal(matchesText(frozen, 'frozen'), true);
   assert.equal(matchesText(biryani, ''), true);
+});
+
+test('"Cooking now" is the first open kitchen that has a fresh dish on the page, with that dish', () => {
+  const dish = (id: string, kitchenId: string, isFrozen = false): HomeDish => ({
+    id,
+    name: id,
+    kitchenName: kitchenId,
+    kitchenId,
+    price: 500,
+    originalPrice: null,
+    rating: null,
+    isFrozen,
+    typeLabel: null,
+    photo: null,
+  });
+  const closed = kitchen({ id: 'closed', isOpen: false });
+  const noDishes = kitchen({ id: 'empty' });
+  const frozenOnly = kitchen({ id: 'freezer' });
+  const cooking = kitchen({ id: 'cooking' });
+  const later = kitchen({ id: 'later' });
+  const dishes = [dish('nihari', 'closed'), dish('samosa', 'freezer', true), dish('kheer', 'later'), dish('biryani', 'cooking'), dish('pulao', 'cooking')];
+
+  const pick = pickCookingNow([closed, noDishes, frozenOnly, cooking, later], dishes);
+  assert.equal(pick?.kitchen.id, 'cooking');
+  assert.equal(pick?.dish.id, 'biryani');
+  assert.equal(pickCookingNow([closed, noDishes, frozenOnly], dishes), null);
+  assert.equal(pickCookingNow([], dishes), null);
 });
 
 test('only the known filter names are filters', () => {
