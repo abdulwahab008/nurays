@@ -142,6 +142,20 @@ export function newBatchCode(now: Date = new Date(), random: number = Math.rando
   return { batchNumber: `BATCH-${dateCode}-FROST-${suffix}`, barcode: `NR-FROST-${suffix}` };
 }
 
+/**
+ * What an intake form still needs before it can be sent, in the order it is filled in; null when nothing is missing.
+ * A batch becomes sellable stock on these answers, so an empty one is asked for, never assumed.
+ */
+export function intakeProblem(form: { productId: string; batchNumber: string; quantity: string; expiryDate: string; temperature: string }): string | null {
+  if (!form.productId) return 'Choose the dish you received.';
+  if (!form.batchNumber.trim()) return 'Enter the batch number.';
+  if (!(Number(form.quantity) > 0)) return 'Enter how many packs arrived.';
+  if (!form.expiryDate) return 'Pick the use-by date.';
+  // Number('') is 0, which would be a reading of 0°C.
+  if (form.temperature.trim() === '' || !Number.isFinite(Number(form.temperature))) return 'Enter the temperature the probe shows.';
+  return null;
+}
+
 /** The date `days` from now as YYYY-MM-DD (the date pickers' format). */
 export function dateInDays(days: number, now: Date = new Date()): string {
   return new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
