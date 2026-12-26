@@ -325,7 +325,7 @@ export default function CartPage() {
   const discountedSubtotal = trayDeals.unitPrices.reduce((sum, unitPrice, i) => sum + unitPrice * trayItems[i].quantity, 0);
 
   const promotionSavings = hasItems ? Math.max(0, cart.summary.subtotal - discountedSubtotal) : 0;
-  const promo = usePromoDiscount({ enabled: isAuthenticated, code: appliedPromoCode, goods: discountedSubtotal });
+  const promo = usePromoDiscount({ enabled: isAuthenticated, code: appliedPromoCode, goods: discountedSubtotal, version: trayVersion });
 
   // What delivery costs is the server's to say (it depends on the kitchen, the address and the order's amount), so nothing
   // is assumed here: with no sign-in, no saved address or no answer the page says it is worked out at checkout.
