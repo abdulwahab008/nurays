@@ -29,6 +29,18 @@ export function cashLimitOf(rider: { cashLimit: unknown }): number {
   return rider.cashLimit != null ? Number(rider.cashLimit) : DEFAULT_CASH_LIMIT;
 }
 
+/**
+ * Refuses a cash order that is over every approved rider's limit. Neither dispatch nor a claim would ever give it to
+ * anyone, so it would be cooked and then wait for a rider who cannot exist.
+ */
+export async function assertARiderCanCarry(cash: number): Promise<void> {
+  const limits = await prisma.rider.findMany({ where: { verificationStatus: 'approved', status: 'active' }, distinct: ['cashLimit'], select: { cashLimit: true } });
+  const most = limits.length > 0 ? Math.max(...limits.map(cashLimitOf)) : DEFAULT_CASH_LIMIT;
+  if (cash > most) {
+    throw new AppError(`Our riders can collect up to Rs ${most.toLocaleString('en-PK')} in cash. Please pay for this order another way.`, 409, 'CASH_ORDER_TOO_LARGE', { limit: most });
+  }
+}
+
 export interface RiderMoney {
   balance: number;
   cashHeld: number;

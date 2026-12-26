@@ -21,6 +21,7 @@ import { claimKitchenCapacity, isAcceptingOrders, validateOrderTiming } from './
 import { windowProblem } from '../utils/deliveryWindows';
 import { ONLINE_GATEWAY_METHODS, SELLER_DIRECT_METHODS, codCollectorOf } from '../utils/paymentCustody';
 import { assertKitchenTakesCash } from './kitchen-owing.service';
+import { assertARiderCanCarry } from './rider-ledger.service';
 import sellerOrderService from './seller-order.service';
 import { onlinePaymentsAvailable } from './online-payment.service';
 import { newHandoverCode } from './handover.service';
@@ -566,15 +567,15 @@ export class OrderPlacement {
           : 'self';
 
     // A kitchen that has owed Nuray too long or too much takes no new money itself (kitchen-owing.service.ts).
-    const kitchenTakesTheMoney =
-      SELLER_DIRECT_METHODS.includes(data.paymentMethod) ||
-      (data.paymentMethod === 'cod' && codCollectorOf({ deliveryType: data.deliveryType, deliveryProvider }) === 'seller');
+    const cashCollector = data.paymentMethod === 'cod' ? codCollectorOf({ deliveryType: data.deliveryType, deliveryProvider }) : null;
+    const kitchenTakesTheMoney = SELLER_DIRECT_METHODS.includes(data.paymentMethod) || cashCollector === 'seller';
     if (onlySeller && kitchenTakesTheMoney) await assertKitchenTakesCash(onlySeller.id);
 
     // 5% GST on the goods after discounts; the total in whole rupees (see priceOrder).
     const { taxAmount, totalAmount } = priceOrder(subtotal - discountAmount, deliveryFee);
     const priceMoved = quotedTotalProblem(data.expectedTotal, totalAmount);
     if (priceMoved) throw priceMoved;
+    if (cashCollector === 'rider') await assertARiderCanCarry(totalAmount);
 
     // Create order with items in transaction (retried with a new number on a clash)
     let order: Awaited<ReturnType<typeof placeOrder>>;
