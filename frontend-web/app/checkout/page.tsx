@@ -66,6 +66,10 @@ const isKitchenRefusal = (code: string | undefined): code is KitchenRefusal => K
 const changedTotal = (details: unknown): number | null =>
   details && typeof details === 'object' && 'total' in details && typeof details.total === 'number' ? details.total : null;
 
+/** The most cash a rider may carry, from a CASH_ORDER_TOO_LARGE refusal. */
+const riderCashLimit = (details: unknown): number | null =>
+  details && typeof details === 'object' && 'limit' in details && typeof details.limit === 'number' ? details.limit : null;
+
 /** How far ahead a delivery day can be chosen when the kitchen sets no limit of its own. */
 
 /** Adding an address from checkout opens the form straight away and comes back here once it is saved. */
@@ -471,11 +475,14 @@ export default function CheckoutPage() {
           setCashUnavailable(true);
           if (onlineAvailable) setPaymentMethod('safepay');
         }
+        const tooMuchCash = riderCashLimit(apiErrorDetails(error));
         showToast(
           code === 'GATEWAY_UNAVAILABLE'
             ? t('onlineUnavailable')
             : code === 'CASH_UNAVAILABLE'
               ? t('cashUnavailable')
+              : code === 'CASH_ORDER_TOO_LARGE' && tooMuchCash != null
+                ? t('cashOrderTooLarge', { amount: formatPrice(tooMuchCash) })
               : code === 'PHONE_VERIFICATION_REQUIRED'
                 ? t(paymentMethod === 'cod' ? 'phoneNeededForCash' : 'phoneNeededForCode')
               : code === 'PRICE_CHANGED'
