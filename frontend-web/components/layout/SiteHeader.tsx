@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The header of the customer-facing pages (home, kitchens, dishes, a kitchen's menu): logo, area, the main links, an
- * optional search, language, appearance, tray and account. One component, so the pages cannot drift apart again.
+ * The header of every customer page (home, kitchens, dishes, a kitchen's menu, their orders, tray and account): logo,
+ * area, the main links, search, language, appearance, tray and account. One component, so the pages cannot drift apart.
  * On a phone the tray, orders and profile live in the tab bar (PhoneTabBar), so the header keeps to the essentials.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -29,7 +29,7 @@ export interface SiteHeaderProps {
   search?: { value: string; onChange: (value: string) => void };
   /** Opens the tray drawer; without it the tray button goes to /cart. */
   onOpenTray?: () => void;
-  /** The home page: its night band continues the bar, so the bar has no bottom line and the band carries the phone's search. */
+  /** A night band continues the bar (the home page, a customer's own pages): no bottom line, and no search row on a phone. */
   band?: boolean;
 }
 

@@ -180,18 +180,23 @@ export function DashboardShell({
     </div>
   );
 
-  // Customers get the same top bar and side menu on every page, browsing or their own (orders, tray, profile); the fixed
-  // side menu below is for the staff screens, used all day.
+  // Customers get the same top bar and side menu on every page, browsing or their own (orders, tray, profile), and the
+  // night band under it carries the page's title; the fixed side menu below is for the staff screens, used all day.
   if (userType === 'customer') {
     return (
       <div className="min-h-screen bg-page text-ink">
-        <SiteHeader />
+        <SiteHeader band />
         <StackedTables />
-        <main className="px-4 sm:px-8 py-5 lg:py-8 bg-page">
-          <div className="max-w-[1120px] mx-auto">
-            {heading}
-            {children}
-          </div>
+        <main className="bg-page">
+          {title && (
+            <div className="night rounded-b-3xl bg-surface text-ink print:hidden">
+              <div className="mx-auto max-w-[1280px] px-4 pt-1 pb-5 sm:px-8 sm:pt-4 sm:pb-8">
+                <h1 className="text-[28px] leading-8 font-bold tracking-tight sm:text-4xl">{title}</h1>
+                {subtitle && <p className="mt-1.5 text-sm text-muted sm:text-base">{subtitle}</p>}
+              </div>
+            </div>
+          )}
+          <div className="mx-auto max-w-[1280px] px-4 py-5 sm:px-8 lg:py-8 print:p-0">{children}</div>
         </main>
       </div>
     );
