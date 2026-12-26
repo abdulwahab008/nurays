@@ -73,6 +73,7 @@ let opened: Array<{ disconnect: () => void }> = [];
 beforeEach(async () => {
   redis = await listenAsRedis();
   process.env.REDIS_URL = redis.url;
+  process.env.TEST_USE_REAL_SERVICES = 'true';
   delete process.env.REDIS_COMMAND_TIMEOUT_MS;
   jest.resetModules(); // each test gets a module that has not opened its shared connection yet
   // eslint-disable-next-line @typescript-eslint/no-var-requires

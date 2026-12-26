@@ -30,6 +30,7 @@ import sellerService from '../src/services/seller.service';
 import { computeSellerBalance } from '../src/services/seller-balance.service';
 const computeBalanceFor = (sellerId: string) => computeSellerBalance(prisma, sellerId);
 import { priceOrder } from '../src/utils/pricing';
+import { runtimeMode } from '../src/config/env';
 import sellerOrderService from '../src/services/seller-order.service';
 import reviewService from '../src/services/review.service';
 import '../src/middleware/auth.middleware'; // brings in the Request.user type, for calling a controller directly
@@ -74,6 +75,11 @@ const order = async (cust: string, items: any[], extra: any = {}) => ({
 const realtimeOrderServiceForVerify = () => require('../src/services/realtime-order.service').default;
 
 async function main() {
+  // Outside test mode this would use the Redis and mail login in backend/.env (config/env.ts testIsolated).
+  if (runtimeMode() !== 'test') {
+    console.error('Run with NODE_ENV=test.');
+    process.exit(2);
+  }
   // The older checks claim jobs by hand; automatic assignment has its own checks below.
   process.env.AUTO_ASSIGN_ENABLED = 'false';
   const cust = await mkUser();
