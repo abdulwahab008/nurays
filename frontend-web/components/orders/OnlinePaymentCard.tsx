@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CreditCard } from 'lucide-react';
 import { paymentService, OrderPaymentStatus } from '@/lib/services/payment.service';
 import { useToast } from '@/components/ui/toast';
+import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/LoadError';
 import { formatPrice } from '@/lib/utils';
 import { useT } from '@/lib/i18n';
@@ -64,35 +64,17 @@ export default function OnlinePaymentCard({ orderId, totalAmount }: Props) {
   };
 
   return (
-    <div className="rounded-2xl border-2 border-brand/40 bg-brand-50/40 p-5">
-      <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-brand text-on-brand flex items-center justify-center shrink-0">
-          <CreditCard className="w-5 h-5" />
-        </div>
-        <div className="flex-1">
-          <h2 className="text-base font-bold text-ink">{t('completePayment', { amount: formatPrice(totalAmount) })}</h2>
-          <p className="mt-1 text-sm text-muted">
-            {t('onlineText')}
-          </p>
-          {recentAttempt && (
-            <p className="mt-2 text-xs text-muted">
-              {t('alreadyPaid')}
-            </p>
-          )}
-          {status.canPayOnline ? (
-            <button
-              type="button"
-              disabled={opening}
-              onClick={pay}
-              className="mt-3 px-5 py-2.5 rounded-xl bg-brand text-on-brand text-sm font-bold hover:bg-brand-500 disabled:opacity-50"
-            >
-              {opening ? t('openingPayPage') : recentAttempt ? t('openAgain') : t('payNow')}
-            </button>
-          ) : (
-            <p className="mt-3 text-sm font-medium text-ink">{t('onlineUnavailable')}</p>
-          )}
-        </div>
-      </div>
-    </div>
+    <section className="border-b border-line pb-6">
+      <h2 className="text-lg font-semibold text-ink">{t('completePayment', { amount: formatPrice(totalAmount) })}</h2>
+      <p className="text-sm text-muted">{t('onlineText')}</p>
+      {recentAttempt && <p className="mt-2 text-sm text-muted">{t('alreadyPaid')}</p>}
+      {status.canPayOnline ? (
+        <Button type="button" disabled={opening} onClick={pay} className="mt-4 w-full">
+          {opening ? t('openingPayPage') : recentAttempt ? t('openAgain') : t('payNow')}
+        </Button>
+      ) : (
+        <p className="mt-3 text-sm font-medium text-ink">{t('onlineUnavailable')}</p>
+      )}
+    </section>
   );
 }
