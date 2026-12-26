@@ -14,7 +14,7 @@ import { KitchenCardSkeleton, RetryButton, SectionNotice } from './HomeStates';
 type ToggleFavorite = (kitchenId: string, e: React.MouseEvent) => void;
 
 /** One column of divided rows on a phone, a grid of cards from `sm`. */
-const KITCHEN_LIST = 'grid grid-cols-1 max-sm:border-b max-sm:border-line sm:grid-cols-2 sm:gap-6 lg:grid-cols-3';
+export const KITCHEN_LIST = 'grid grid-cols-1 max-sm:border-b max-sm:border-line sm:grid-cols-2 sm:gap-6 lg:grid-cols-3';
 
 /** Most ordered from right now (recent orders count most; see backend utils/ranking.ts). Hidden until there is real recent demand. */
 export function TrendingKitchens({ kitchens: trendingKitchens }: { kitchens: HomeKitchen[] }) {

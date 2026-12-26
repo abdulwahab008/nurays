@@ -9,8 +9,8 @@ import { useCommunityStore } from '@/lib/store/community-store';
 import { useToast } from '@/components/ui/toast';
 import { LoadError } from '@/components/ui/LoadError';
 import { displayRating, formatPrice } from '@/lib/utils';
-import { CoverImage } from '@/components/ui/CoverImage';
-import { Bike, Heart, MapPin, Star } from 'lucide-react';
+import { KITCHEN_LIST, KitchenCard } from '@/components/home/KitchenSections';
+import type { HomeKitchen } from '@/lib/home-filters';
 import { quoteOf, quoteParams, type DeliveryQuote, type QuotedSeller } from '@/components/marketplace/delivery-quote';
 import type { ApiResponse } from '@/lib/api-client';
 import { useT } from '@/lib/i18n';
@@ -82,9 +82,47 @@ export default function FavoritesPage() {
     }
   };
 
+  const quoteLabel = (quote: ReturnType<typeof quoteOf>) => {
+    if (!quote) return null;
+    if (quote.min == null || quote.max == null) return quote.fee === 0 ? t('freeDelivery') : formatPrice(quote.fee);
+    return quote.fee === 0
+      ? t('favFreeQuote', { min: quote.min, max: quote.max })
+      : t('favQuote', { fee: formatPrice(quote.fee), min: quote.min, max: quote.max });
+  };
+
+  const asKitchen = (fav: FavoriteSellerItem): HomeKitchen => {
+    const businessKey = businessTypeKey(fav.businessType);
+    const business = businessKey ? t(businessKey) : '';
+    return {
+      id: fav.sellerId,
+      name: fav.businessName,
+      chef: '',
+      area: '',
+      rating: displayRating(fav.ratingAverage, fav.totalReviews),
+      ratingValue: Number(fav.ratingAverage) || 0,
+      reviewsCount: fav.totalReviews,
+      prepMinutes: null,
+      isOpen: fav.availability.isOpen,
+      statusLabel: fav.availability.isOpen ? t('favOpen') : t('closed'),
+      closesAt: null,
+      opensAt: null,
+      deal: null,
+      deliveryFee: quoteLabel(quoteOf(quotes[fav.sellerId])),
+      offersFreeDelivery: false,
+      minOrder: null,
+      cuisine: [fav.community?.name, business].filter((word): word is string => !!word),
+      coverPhoto: fav.coverImageUrl ?? null,
+      avatar: null,
+      badge: business,
+      hasFrozen: false,
+      searchText: '',
+      href: `/kitchens/${fav.sellerId}`,
+    };
+  };
+
   return (
     <DashboardLayout title={t('favTitle')} subtitle={t('favSubtitle')} userType="customer">
-      <div className="max-w-6xl mx-auto">
+      <div>
         {loading ? (
           <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
             <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
@@ -103,79 +141,10 @@ export default function FavoritesPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {favorites.map((fav) => {
-              const rating = displayRating(fav.ratingAverage, fav.totalReviews);
-              const quote = quoteOf(quotes[fav.sellerId]);
-              const businessKey = businessTypeKey(fav.businessType);
-              return (
-                <Link
-                  key={fav.id}
-                  href={`/kitchens/${fav.sellerId}`}
-                  className="group rounded-[20px] border border-line bg-surface overflow-hidden hover:border-line-strong transition-colors flex flex-col"
-                >
-                  <div className="relative aspect-[16/10] bg-raised overflow-hidden">
-                    <CoverImage src={fav.coverImageUrl} alt={fav.businessName} label={fav.businessName} size="md" className="w-full h-full" />
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void handleRemove(fav.sellerId, fav.businessName);
-                      }}
-                      className="absolute top-1 end-1 w-11 h-11 flex items-center justify-center"
-                      aria-label={t('favRemoveTitle')}
-                    >
-                      <span className="w-9 h-9 rounded-full bg-surface/95 flex items-center justify-center shadow-xs">
-                        <Heart className="w-4 h-4 fill-red-500 text-red-500" aria-hidden />
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="p-4 flex-1 flex flex-col gap-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-bold text-ink text-base leading-snug">{fav.businessName}</h2>
-                      {rating ? (
-                        <span className="flex items-center gap-1 shrink-0 text-sm font-bold text-ink">
-                          <Star className="w-4 h-4 fill-accent text-accent" aria-hidden />
-                          {rating}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 px-2 py-0.5 rounded-full bg-accent-soft text-accent-soft-ink text-xs font-medium">{t('new')}</span>
-                      )}
-                    </div>
-                    <p className="text-[13px] text-muted flex flex-wrap items-center gap-x-1.5">
-                      {fav.community && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5" aria-hidden />
-                          {fav.community.name}
-                        </span>
-                      )}
-                      {businessKey && <span>· {t(businessKey)}</span>}
-                    </p>
-                    <p className="mt-auto pt-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      <Bike className="w-4 h-4 text-muted shrink-0" aria-hidden />
-                      {quote
-                        ? quote.min != null && quote.max != null
-                          ? quote.fee === 0
-                            ? t('favFreeQuote', { min: quote.min, max: quote.max })
-                            : t('favQuote', { fee: formatPrice(quote.fee), min: quote.min, max: quote.max })
-                          : quote.fee === 0
-                            ? t('freeDelivery')
-                            : formatPrice(quote.fee)
-                        : fav.availability.isOpen
-                          ? t('favOpen')
-                          : t('closed')}
-                    </p>
-                    {quote && (
-                      <span className={`self-start px-2 py-0.5 rounded-full text-xs font-medium ${fav.availability.isOpen ? 'bg-brand-soft text-brand-soft-ink' : 'bg-raised text-muted'}`}>
-                        {fav.availability.isOpen ? t('favOpen') : t('closed')}
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
+          <div className={KITCHEN_LIST}>
+            {favorites.map((fav) => (
+              <KitchenCard key={fav.id} kitchen={asKitchen(fav)} isFav onToggleFavorite={() => void handleRemove(fav.sellerId, fav.businessName)} />
+            ))}
           </div>
         )}
       </div>
