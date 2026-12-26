@@ -1,9 +1,10 @@
 import prisma from '../config/database';
 import { AppError } from '../middleware/errorHandler';
 import { getGateway } from '../gateways';
-import { ONLINE_GATEWAY_METHODS, PAYABLE_STATUSES } from '../utils/paymentCustody';
+import { ONLINE_GATEWAY_METHODS, PAYABLE_STATUSES, codCollectorOf } from '../utils/paymentCustody';
 import { debitWallet, getWallet, listWalletTransactions } from './wallet.service';
 import { onlinePaymentsAvailable, startOrderCheckout } from './online-payment.service';
+import { assertKitchenTakesCash } from './kitchen-owing.service';
 
 export { PAYABLE_STATUSES };
 
@@ -87,6 +88,16 @@ export class PaymentService {
     }
 
     if (paymentMethod === 'cod') {
+      // The two rules a cash order meets at checkout (order-placement.service.ts) apply to an order that becomes one
+      // here: placed by transfer or online and then switched, it used to skip both.
+      const customer = await prisma.user.findUnique({ where: { id: userId }, select: { phoneVerified: true } });
+      if (!customer?.phoneVerified) {
+        throw new AppError('Verify your phone number in your profile to pay cash on delivery.', 403, 'PHONE_VERIFICATION_REQUIRED');
+      }
+      if (codCollectorOf(order) === 'seller') {
+        const item = await prisma.orderItem.findFirst({ where: { orderId }, select: { sellerId: true } });
+        if (item) await assertKitchenTakesCash(item.sellerId);
+      }
       // Only an order nobody has paid for yet: a transfer the customer reported (awaiting the
       // kitchen's confirmation, or disputed) must not be quietly turned into cash on delivery.
       const claimed = await prisma.order.updateMany({
