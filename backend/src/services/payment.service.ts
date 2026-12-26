@@ -5,6 +5,7 @@ import { ONLINE_GATEWAY_METHODS, PAYABLE_STATUSES, codCollectorOf } from '../uti
 import { debitWallet, getWallet, listWalletTransactions } from './wallet.service';
 import { onlinePaymentsAvailable, startOrderCheckout } from './online-payment.service';
 import { assertKitchenTakesCash } from './kitchen-owing.service';
+import { assertARiderCanCarry } from './rider-ledger.service';
 
 export { PAYABLE_STATUSES };
 
@@ -88,13 +89,15 @@ export class PaymentService {
     }
 
     if (paymentMethod === 'cod') {
-      // The two rules a cash order meets at checkout (order-placement.service.ts) apply to an order that becomes one
-      // here: placed by transfer or online and then switched, it used to skip both.
+      // The rules a cash order meets at checkout (order-placement.service.ts) apply to an order that becomes one here:
+      // placed by transfer or online and then switched, it used to skip them.
       const customer = await prisma.user.findUnique({ where: { id: userId }, select: { phoneVerified: true } });
       if (!customer?.phoneVerified) {
         throw new AppError('Verify your phone number in your profile to pay cash on delivery.', 403, 'PHONE_VERIFICATION_REQUIRED');
       }
-      if (codCollectorOf(order) === 'seller') {
+      const collector = codCollectorOf(order);
+      if (collector === 'rider') await assertARiderCanCarry(Number(order.totalAmount));
+      if (collector === 'seller') {
         const item = await prisma.orderItem.findFirst({ where: { orderId }, select: { sellerId: true } });
         if (item) await assertKitchenTakesCash(item.sellerId);
       }
