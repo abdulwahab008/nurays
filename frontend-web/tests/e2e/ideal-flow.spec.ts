@@ -31,7 +31,9 @@ test.describe('Nuray Multi-Role Login Verification', () => {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await expect(page).toHaveURL(/localhost:\d+\/$/, { timeout: 15_000 });
-    await expect(page.getByText(/Hi Ayesha/).first()).toBeVisible({ timeout: 10_000 });
+    // A visitor's headline is another one, so this is the signed-in home page.
+    await expect(page.getByRole('heading', { level: 1, name: /cooking at home today/i })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
   });
 
   test('Seller (Home Chef) UI login redirects to /sellers/dashboard', async ({ page }) => {
