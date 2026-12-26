@@ -494,10 +494,6 @@ function OrderDetailContent() {
         userType="customer"
       >
         <div className="max-w-xl mx-auto py-16 px-4 text-center">
-          <div className="w-16 h-16 rounded-full bg-raised text-muted flex items-center justify-center mx-auto mb-4">
-            <Receipt className="w-7 h-7" aria-hidden />
-          </div>
-          <h1 className="text-2xl font-bold text-ink mb-2">{t('detail.notFound')}</h1>
           <p className="text-sm text-muted mb-6 leading-relaxed">
             {t('detail.notFoundBody')}
           </p>
@@ -581,8 +577,9 @@ function OrderDetailContent() {
     return paymentStatusLabel(t, order.paymentMethod, order.paymentStatus);
   })();
 
-  const sectionTitle = 'text-base font-semibold text-ink';
-  const card = 'bg-surface rounded-[20px] border border-line p-4 sm:p-5';
+  const sectionTitle = 'text-lg font-semibold text-ink';
+  // The status card is the page's one raised card; every other section is flat, under a line.
+  const section = 'border-t border-line pt-5';
 
   return (
     <DashboardLayout
@@ -590,7 +587,7 @@ function OrderDetailContent() {
       subtitle={`\u2068${formatDateTime(order.createdAt)}\u2069`}
       userType="customer"
     >
-      <div className="print-hide max-w-5xl mx-auto space-y-4 pb-8">
+      <div className="print-hide space-y-4 pb-8">
         <Link href="/orders" className="hidden lg:inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-brand-ink hover:underline">
           <ArrowLeft className="w-4 h-4 rtl:-scale-x-100" aria-hidden />
           {t('detail.backToOrders')}
@@ -644,12 +641,12 @@ function OrderDetailContent() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
-          <div className="lg:col-span-2 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10 items-start">
+          <div className="lg:col-span-2 space-y-6">
             {/* Where the order stands, and what happens next */}
-            <section className="bg-surface rounded-[20px] border border-line shadow-[var(--shadow-card)] p-4 sm:p-5 space-y-4" data-testid="order-status-card">
+            <section className="bg-surface rounded-[20px] border border-line shadow-[var(--shadow-card)] p-4 sm:p-6 space-y-5" data-testid="order-status-card">
               <div>
-                <h2 className="text-xl font-bold text-ink" data-testid="order-headline">{headline}</h2>
+                <h2 className="text-2xl font-bold tracking-tight text-ink" data-testid="order-headline">{headline}</h2>
                 {(etaLine || slotLine) && (
                   <p className="text-sm text-muted mt-1">{waitsForWindow ? slotLine : (etaLine ?? slotLine)}</p>
                 )}
@@ -740,7 +737,7 @@ function OrderDetailContent() {
 
             {/* Where the rider is, while the food is on its way */}
             {liveRider && (
-              <div className={card} data-testid="rider-live-tracking">
+              <div className={section} data-testid="rider-live-tracking">
                 <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
                   <h2 className={`${sectionTitle} flex items-center gap-2`}>
                     <span className="inline-flex h-2.5 w-2.5 rounded-full bg-brand animate-pulse" />
@@ -759,12 +756,14 @@ function OrderDetailContent() {
             )}
 
             {/* Items */}
-            <section className={card}>
+            <section>
               <h2 className={`${sectionTitle} mb-3`}>{t('detail.orderItems')}</h2>
               <ul className="divide-y divide-line">
                 {order.items.map((item) => (
                   <li key={item.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <CoverImage src={item.productImage} alt="" label={item.productName} size="sm" className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0" />
+                    <div className="size-14 shrink-0 overflow-hidden rounded-[14px]">
+                      <CoverImage src={item.productImage} alt="" label={item.productName} size="sm" className="size-full" />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-ink">{item.productName}</p>
                       {item.variantName && <p className="text-sm text-muted">{item.variantName}</p>}
@@ -778,7 +777,7 @@ function OrderDetailContent() {
             </section>
 
             {/* Delivery or pickup */}
-            <section className={`${card} space-y-3`}>
+            <section className={`${section} space-y-3`}>
               <h2 className={sectionTitle}>{pickup ? t('detail.pickupInfo') : t('detail.deliveryInfo')}</h2>
               <div className="flex items-start gap-2.5 text-sm text-ink">
                 <MapPin className="w-4 h-4 text-muted mt-0.5 shrink-0" aria-hidden />
@@ -797,8 +796,8 @@ function OrderDetailContent() {
 
             {/* Timeline */}
             {(order.timeline ?? []).length > 0 && (
-              <details className={`${card} group`}>
-                <summary className="flex items-center justify-between gap-3 min-h-11 -my-2 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+              <details className={`${section} group`}>
+                <summary className="flex items-center justify-between gap-3 min-h-11 -mt-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                   <h2 className={sectionTitle}>{t('detail.timeline')}</h2>
                   <ChevronDown className="w-4 h-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
                 </summary>
@@ -818,8 +817,8 @@ function OrderDetailContent() {
           </div>
 
           {/* Payment and the things to do with the order */}
-          <div className="lg:col-span-1 space-y-4 lg:sticky lg:top-[calc(5rem+var(--safe-top))]">
-            <section className={card} data-testid="payment-card">
+          <div className="lg:col-span-1 space-y-6 lg:sticky lg:top-[calc(5rem+var(--safe-top))]">
+            <section className={`${section} lg:border-t-0 lg:pt-0`} data-testid="payment-card">
               <h2 className={`${sectionTitle} mb-1`}>{t('detail.summary')}</h2>
               <p className="text-sm text-muted mb-3" data-testid="pay-line">{payLine}</p>
               <dl className="space-y-2 text-sm">
@@ -851,7 +850,7 @@ function OrderDetailContent() {
             </section>
 
             {delivered && (
-              <section className={`${card} space-y-2`}>
+              <section className={`${section} space-y-2`}>
                 {reviewed || order.hasReview ? (
                   <p className="text-sm text-muted flex items-center gap-2" data-testid="reviewed-note">
                     <Star className="w-4 h-4 fill-accent text-accent" aria-hidden />
@@ -879,7 +878,7 @@ function OrderDetailContent() {
               </section>
             )}
 
-            <section className={`${card} flex items-center justify-between gap-2`}>
+            <section className={`${section} flex items-center justify-between gap-2`}>
               <p className="text-sm font-medium text-ink">{t('detail.receipt')}</p>
               <div className="flex items-center gap-1">
                 <button

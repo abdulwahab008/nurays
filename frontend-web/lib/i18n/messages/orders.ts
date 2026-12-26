@@ -47,6 +47,7 @@ export const ordersMessages = defineMessages({
     'list.reorder': 'Reorder',
     'list.loadMore': 'Load more ({loaded} of {total})',
     'list.filterNote': 'Showing matches among the orders loaded so far.',
+    'list.earlier': 'Earlier orders',
     // ---- Order detail (/orders/[id]) ----
     'detail.justNow': 'just now',
     'detail.minAgo': '{count} min ago',
@@ -356,6 +357,7 @@ export const ordersMessages = defineMessages({
     'list.reorder': 'دوبارہ آرڈر کریں',
     'list.loadMore': 'مزید آرڈرز دیکھیں ({loaded} از {total})',
     'list.filterNote': 'اب تک لوڈ ہونے والے آرڈرز میں سے نتائج دکھائے جا رہے ہیں۔',
+    'list.earlier': 'پچھلے آرڈرز',
     'detail.justNow': 'ابھی',
     'detail.minAgo': '{count} منٹ پہلے',
     'detail.hoursAgo': '{count} گھنٹے پہلے',
