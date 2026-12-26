@@ -65,7 +65,9 @@ export default function ManualPaymentCard({
   const [submittedLocal, setSubmittedLocal] = useState(false);
   const [localTid, setLocalTid] = useState('');
   const [localMethod, setLocalMethod] = useState('');
-  const [localProofUrl, setLocalProofUrl] = useState<string | null>(null);
+  // The picture just sent, from this browser: the upload answers with a private reference no page can open, and the link
+  // to the stored one comes with the order.
+  const [localProofPreview, setLocalProofPreview] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Which upload is current: a removed (or replaced) screenshot's late response must not re-attach it.
@@ -202,7 +204,7 @@ export default function ManualPaymentCard({
       showToast(t('proofSubmittedToast'), 'success');
       setLocalTid(referenceToSave);
       setLocalMethod(resolvedMethod);
-      setLocalProofUrl(activeProofUrl || null);
+      setLocalProofPreview(activeProofUrl ? screenshotPreview : null);
       setSubmittedLocal(true);
       setShowSubmitModal(false);
       onPaymentSubmitted();
@@ -248,7 +250,7 @@ export default function ManualPaymentCard({
   // If buyer has submitted payment proof and it's awaiting verification
   if (paymentStatus === 'payment_submitted' || submittedLocal) {
     const tidToDisplay = paymentReferenceNumber || localTid;
-    const proofToDisplay = paymentProofUrl || localProofUrl;
+    const proofToDisplay = paymentProofUrl || localProofPreview;
     const methodToDisplay = paymentSenderAccount || localMethod;
 
     return (
@@ -302,15 +304,17 @@ export default function ManualPaymentCard({
                 <img
                   src={proofToDisplay}
                   alt={t('receiptAlt')}
-                  className="w-full h-full object-cover cursor-pointer hover:opacity-90"
-                  onClick={() => openExternal(proofToDisplay)}
+                  className={`w-full h-full object-cover ${paymentProofUrl ? 'cursor-pointer hover:opacity-90' : ''}`}
+                  onClick={paymentProofUrl ? () => openExternal(paymentProofUrl) : undefined}
                 />
               </div>
               <div className="text-xs">
                 <span className="font-bold text-ink block">{t('screenshotAttached')}</span>
-                <ExternalLink href={proofToDisplay} className="text-brand-ink hover:underline font-bold text-[11px]">
-                  {t('viewReceipt')}
-                </ExternalLink>
+                {paymentProofUrl && (
+                  <ExternalLink href={paymentProofUrl} className="text-brand-ink hover:underline font-bold text-[11px]">
+                    {t('viewReceipt')}
+                  </ExternalLink>
+                )}
               </div>
             </div>
           )}

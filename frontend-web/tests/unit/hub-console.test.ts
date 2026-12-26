@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateInDays, filterBatches, formatTemp, isColdEnough, newBatchCode, type HubBatch } from '../../lib/hub-console.ts';
+import { dateInDays, filterBatches, formatTemp, intakeProblem, isColdEnough, newBatchCode, type HubBatch } from '../../lib/hub-console.ts';
 
 test('frozen food is fine at -18°C and colder, a breach above it', () => {
   assert.equal(isColdEnough(-18), true);
@@ -14,6 +14,15 @@ test('a temperature is written to one decimal, and a missing one as a dash, neve
   assert.equal(formatTemp(null), '—');
   assert.equal(formatTemp(undefined), '—');
   assert.equal(formatTemp('n/a'), '—');
+});
+
+test('a batch cannot be received until each thing about the food is filled in, the reading included', () => {
+  const form = { productId: 'p', batchNumber: 'B-1', quantity: '12', expiryDate: '2027-03-01', temperature: '-19.5' };
+  assert.equal(intakeProblem(form), null);
+  assert.equal(intakeProblem({ ...form, temperature: '0' }), null);
+  for (const [field, value] of [['productId', ''], ['batchNumber', '  '], ['quantity', ''], ['quantity', '0'], ['expiryDate', ''], ['temperature', ''], ['temperature', '-']] as const) {
+    assert.notEqual(intakeProblem({ ...form, [field]: value }), null, `${field} "${value}" is not enough`);
+  }
 });
 
 const batch = (over: Partial<HubBatch> & { productName?: string; kitchen?: string }): HubBatch => ({

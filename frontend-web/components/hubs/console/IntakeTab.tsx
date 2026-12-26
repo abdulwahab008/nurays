@@ -2,7 +2,8 @@
 
 /**
  * Receiving a batch: which frozen dish, batch number, quantity, dates, shelf and the temperature measured on arrival.
- * A batch warmer than -18°C is still received, but quarantined.
+ * A batch warmer than -18°C is still received, but quarantined. What describes the food (dish, packs, dates, reading)
+ * starts empty: a filled-in guess would go into sellable stock as a check somebody made.
  */
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,7 @@ import { DatePicker } from '@/components/ui/DatePicker';
 import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api-client';
 import { serverMessageOf } from '@/lib/load-error';
-import { dateInDays, isColdEnough, newBatchCode, type FrozenProduct } from '@/lib/hub-console';
+import { dateInDays, intakeProblem, isColdEnough, newBatchCode, type FrozenProduct } from '@/lib/hub-console';
 
 export default function IntakeTab({
   hubId,
@@ -26,16 +27,15 @@ export default function IntakeTab({
 }) {
   const { showToast } = useToast();
   const [firstCode] = useState(() => newBatchCode());
-  const [chosenProductId, setIntakeProductId] = useState('');
-  const productId = chosenProductId || products[0]?.id || '';
+  const [productId, setIntakeProductId] = useState('');
   const [intakeBatchNumber, setIntakeBatchNumber] = useState(firstCode.batchNumber);
   // Number fields keep what is typed: "-20" passes through "-", and an emptied field is not 1 or 0.
-  const [quantityText, setQuantityText] = useState('20');
-  const intakeQuantity = Number(quantityText);
-  const [intakeManufacturedDate, setIntakeManufacturedDate] = useState(() => dateInDays(0));
-  const [intakeExpiryDate, setIntakeExpiryDate] = useState(() => dateInDays(90));
-  const [tempText, setTempText] = useState('-20.0');
+  const [quantityText, setQuantityText] = useState('');
+  const [intakeManufacturedDate, setIntakeManufacturedDate] = useState('');
+  const [intakeExpiryDate, setIntakeExpiryDate] = useState('');
+  const [tempText, setTempText] = useState('');
   const intakeTemp = Number(tempText);
+  const hasReading = tempText.trim() !== '' && Number.isFinite(intakeTemp);
   const [intakeStorageUnit, setIntakeStorageUnit] = useState('FREEZER-01 / SHELF-A');
   const [intakeBarcode, setIntakeBarcode] = useState(firstCode.barcode);
   const [submittingIntake, setSubmittingIntake] = useState(false);
@@ -54,21 +54,9 @@ export default function IntakeTab({
       showToast('Please select an active hub center first', 'error');
       return;
     }
-    if (!productId) {
-      showToast('Please select a product for intake', 'error');
-      return;
-    }
-    if (!intakeBatchNumber.trim()) {
-      showToast('Batch number is required', 'error');
-      return;
-    }
-    if (!(intakeQuantity > 0)) {
-      showToast('Quantity must be greater than 0', 'error');
-      return;
-    }
-    // An emptied temperature reads as 0 to Number(), which would quarantine the batch as a false breach.
-    if (tempText.trim() === '' || !Number.isFinite(intakeTemp)) {
-      showToast('Enter the temperature the probe shows.', 'error');
+    const problem = intakeProblem({ productId, batchNumber: intakeBatchNumber, quantity: quantityText, expiryDate: intakeExpiryDate, temperature: tempText });
+    if (problem) {
+      showToast(problem, 'error');
       return;
     }
 
@@ -76,11 +64,11 @@ export default function IntakeTab({
       setSubmittingIntake(true);
       const res = await apiClient.post(`/hubs/${hubId}/intake`, {
         productId,
-        quantity: Number(intakeQuantity),
+        quantity: Number(quantityText),
         batchNumber: intakeBatchNumber.trim(),
-        manufacturedDate: intakeManufacturedDate,
+        manufacturedDate: intakeManufacturedDate || undefined,
         expiryDate: intakeExpiryDate,
-        measuredTemperatureCelsius: Number(intakeTemp),
+        measuredTemperatureCelsius: intakeTemp,
         storageUnit: intakeStorageUnit.trim() || 'FREEZER-01 / SHELF-A',
         barcode: intakeBarcode.trim() || undefined,
       });
@@ -129,6 +117,7 @@ export default function IntakeTab({
                 required
                 className="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900 focus:ring-2 focus:ring-cyan-500 outline-none"
               >
+                <option value="">Choose the dish you received</option>
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} — Rs {p.price} ({p.seller?.businessName || 'Home Chef'})
@@ -291,7 +280,9 @@ export default function IntakeTab({
 
               {/* LIVE COMPLIANCE STATUS BOX */}
               <div className="mt-3">
-                {isColdEnough(intakeTemp) ? (
+                {!hasReading ? (
+                  <p className="text-xs text-gray-600">Measure the batch with the probe and enter what it shows.</p>
+                ) : isColdEnough(intakeTemp) ? (
                   <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 flex items-start gap-3">
                     <span className="text-xl">✅</span>
                     <div className="text-xs text-emerald-900">
@@ -323,13 +314,15 @@ export default function IntakeTab({
             type="submit"
             disabled={submittingIntake}
             className={`text-sm px-6 py-2.5 font-bold shadow-md text-white ${
-              isColdEnough(intakeTemp) ? 'bg-cyan-600 hover:bg-cyan-700' : 'bg-rose-600 hover:bg-rose-700'
+              !hasReading || isColdEnough(intakeTemp) ? 'bg-cyan-700 hover:bg-cyan-800' : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
             {submittingIntake ? (
               <span className="flex items-center gap-2">
                 <span className="animate-spin">🔄</span> Processing Intake...
               </span>
+            ) : !hasReading ? (
+              'Receive batch'
             ) : isColdEnough(intakeTemp) ? (
               '❄️ Confirm Sub-Zero Intake (Sellable)'
             ) : (
