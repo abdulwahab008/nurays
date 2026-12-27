@@ -4,8 +4,10 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { loginUrlHere } from '@/lib/auth-redirect';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Wallet, ArrowDownLeft, ArrowUpRight, Plus, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardShell';
+import { Button } from '@/components/ui/button';
+import { LoadError } from '@/components/ui/LoadError';
 import { useToast } from '@/components/ui/toast';
 import { apiErrorMessage } from '@/lib/api-client';
 import { useAuthStore, hasSession } from '@/lib/store/auth-store';
@@ -44,21 +46,21 @@ function WalletContent() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [amount, setAmount] = useState<number>(1000);
   const [custom, setCustom] = useState('');
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setLoadError(false);
+      setLoadError(null);
       const [summary, history] = await Promise.all([paymentService.getWallet(), paymentService.getWalletTransactions(1)]);
       setWallet(summary);
       setTransactions(history.transactions);
       setPage(1);
       setTotalPages(history.pagination.totalPages || 1);
-    } catch {
-      setLoadError(true);
+    } catch (error) {
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -106,16 +108,16 @@ function WalletContent() {
 
   return (
     <DashboardLayout title={t('nurayWallet')} subtitle={t('walletSubtitle')} userType="customer">
-      <div className="max-w-3xl mx-auto space-y-5 pb-16">
+      <div className="space-y-6 pb-16">
         {topupResult && (
           <div
             role="status"
-            className={`rounded-2xl border px-4 py-3 text-sm font-medium ${
+            className={`rounded-2xl px-4 py-3 text-sm font-medium ${
               topupResult.tone === 'success'
-                ? 'bg-brand-soft border-brand/40 text-brand-soft-ink'
+                ? 'bg-brand-soft text-brand-soft-ink'
                 : topupResult.tone === 'error'
-                ? 'bg-red-50 border-red-200 text-red-800'
-                : 'bg-raised border-line text-ink'
+                ? 'bg-red-50 text-red-800'
+                : 'bg-raised text-ink'
             }`}
           >
             {t(topupResult.text)}
@@ -123,39 +125,30 @@ function WalletContent() {
         )}
 
         {loading ? (
-          <div className="h-40 rounded-[24px] bg-raised animate-pulse" />
+          <div className="h-64 rounded-[20px] bg-raised motion-safe:animate-pulse" aria-hidden />
         ) : loadError || !wallet ? (
-          <div className="rounded-[24px] border border-red-200 bg-red-50 p-6 text-center">
-            <p className="text-sm font-semibold text-red-800">{t('walletLoadError')}</p>
-            <button type="button" onClick={load} className="mt-3 px-4 py-2 rounded-xl border border-red-300 text-sm text-red-700">
-              {t('retry')}
-            </button>
-          </div>
+          <LoadError error={loadError} onRetry={load} title={t('walletLoadError')} />
         ) : (
-          <>
-            <div className="rounded-[24px] bg-[#0D2624] text-white p-6 sm:p-8">
-              <div className="flex items-center gap-2 text-[#A3BCB7] text-sm font-semibold">
-                <Wallet className="w-4 h-4" /> {t('balance')}
-              </div>
-              <div className="mt-2 text-4xl font-semibold">{formatPrice(wallet.balance)}</div>
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10 items-start">
+            <section className="rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] p-5 sm:p-6 lg:col-span-2 lg:order-last">
+              <h2 className="text-sm font-medium text-muted">{t('balance')}</h2>
+              <p className="mt-1 text-4xl font-bold tracking-tight text-ink tabular-nums">
+                <bdi dir="ltr">{formatPrice(wallet.balance)}</bdi>
+              </p>
               {wallet.isLocked && (
-                <p className="mt-3 flex items-center gap-2 text-sm text-accent">
-                  <Lock className="w-4 h-4" /> {t('walletLocked')}
+                <p className="mt-3 flex items-center gap-2 text-sm font-medium text-accent-soft-ink">
+                  <Lock className="w-4 h-4 shrink-0" aria-hidden /> {t('walletLocked')}
                 </p>
               )}
-              <p className="mt-3 text-xs text-[#A3BCB7] max-w-md">
-                {t('walletInfo')}
-              </p>
-            </div>
+              <p className="mt-2 text-sm text-muted">{t('walletInfo')}</p>
 
-            <div className="rounded-[24px] border border-line bg-surface p-5 sm:p-6">
-              <h2 className="text-sm font-bold text-ink">{t('topUpHeading')}</h2>
+              <h3 className="mt-5 border-t border-line pt-5 text-base font-semibold text-ink">{t('topUpHeading')}</h3>
               {wallet.topUp.available && !wallet.isLocked ? (
                 <>
-                  <p className="mt-1 text-xs text-muted">
+                  <p className="mt-1 text-sm text-muted">
                     {t('topUpHint', { min: formatPrice(min), max: formatPrice(max) })}
                   </p>
-                  <div className="mt-4 grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  <div className="mt-4 grid grid-cols-2 gap-2">
                     {PRESETS.filter((p) => p >= min && p <= max).map((p) => (
                       <button
                         key={p}
@@ -180,52 +173,43 @@ function WalletContent() {
                       dir="ltr"
                       value={custom}
                       onChange={(e) => setCustom(e.target.value)}
-                      className={`col-span-2 sm:w-36 min-h-11 px-3 rounded-xl border bg-surface text-ink text-sm ${customOutOfRange ? 'border-red-700' : 'border-line'}`}
+                      className={`col-span-2 min-h-11 px-3 rounded-xl border bg-surface text-ink text-base sm:text-sm ${customOutOfRange ? 'border-red-700' : 'border-line-strong'}`}
                       aria-label={t('otherAmountAria')}
                       aria-invalid={customOutOfRange}
                       aria-describedby={customOutOfRange ? 'topup-range-error' : undefined}
                     />
                   </div>
                   {customOutOfRange && (
-                    <p id="topup-range-error" role="alert" className="mt-2 text-xs text-red-700" data-testid="topup-range-error">
+                    <p id="topup-range-error" role="alert" className="mt-2 text-sm text-red-700" data-testid="topup-range-error">
                       {ta('topUpRange', { min: formatPrice(min), max: formatPrice(max) })}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    disabled={!validAmount || starting}
-                    onClick={startTopUp}
-                    className="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-xl bg-brand text-on-brand text-sm font-bold hover:bg-brand-500 disabled:opacity-50"
-                  >
-                    <Plus className="w-4 h-4" />
+                  <Button type="button" disabled={!validAmount || starting} onClick={startTopUp} className="mt-4 w-full">
                     {starting ? t('openingPayPage') : t('topUpButton', { amount: validAmount ? formatPrice(chosen) : '' })}
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <p className="mt-1 text-xs text-muted">
+                <p className="mt-1 text-sm text-muted">
                   {wallet.isLocked ? t('topUpPaused') : t('topUpUnavailable')}
                 </p>
               )}
-            </div>
+            </section>
 
-            <div className="rounded-[24px] border border-line bg-surface overflow-hidden">
-              <h2 className="px-5 sm:px-6 pt-5 text-sm font-bold text-ink">{t('history')}</h2>
+            <section className="lg:col-span-3">
+              <h2 className="text-lg font-semibold tracking-tight text-ink">{t('history')}</h2>
               {transactions.length === 0 ? (
-                <p className="px-5 sm:px-6 py-8 text-sm text-muted">{t('noActivity')}</p>
+                <p className="py-3 text-sm text-muted">{t('noActivity')}</p>
               ) : (
-                <ul className="mt-3 divide-y divide-line">
+                <ul className="mt-2 divide-y divide-line border-y border-line">
                   {transactions.map((tx) => {
                     const incoming = tx.type !== 'debit';
                     return (
-                      <li key={tx.id} className="px-5 sm:px-6 py-3.5 flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${incoming ? 'bg-brand-soft text-brand-soft-ink' : 'bg-raised text-muted'}`}>
-                          {incoming ? <ArrowDownLeft className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
-                        </div>
+                      <li key={tx.id} className="py-3.5 flex items-start gap-3">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-ink truncate">
+                          <p className="text-base font-semibold text-ink break-words">
                             {tx.description || (tx.type === 'topup' ? t('tx.topup') : incoming ? t('tx.credit') : t('tx.payment'))}
                           </p>
-                          <p className="text-xs text-muted">
+                          <p className="text-sm text-muted">
                             {formatDateTime(tx.createdAt)}
                             {tx.orderId && (
                               <>
@@ -238,11 +222,10 @@ function WalletContent() {
                           </p>
                         </div>
                         <div className="text-end">
-                          <p className={`text-sm font-bold ${incoming ? 'text-brand-soft-ink' : 'text-ink'}`}>
-                            {incoming ? '+' : '−'}
-                            {formatPrice(tx.amount)}
+                          <p className={`text-base font-semibold tabular-nums ${incoming ? 'text-brand-soft-ink' : 'text-ink'}`}>
+                            <bdi dir="ltr">{incoming ? '+' : '−'}{formatPrice(tx.amount)}</bdi>
                           </p>
-                          <p className="text-[11px] text-muted">{t('balanceAfter', { amount: formatPrice(tx.balanceAfter) })}</p>
+                          <p className="text-xs text-muted">{t('balanceAfter', { amount: formatPrice(tx.balanceAfter) })}</p>
                         </div>
                       </li>
                     );
@@ -250,14 +233,14 @@ function WalletContent() {
                 </ul>
               )}
               {page < totalPages && (
-                <div className="p-4 text-center border-t border-line">
-                  <button type="button" onClick={loadMore} className="text-sm font-semibold text-brand-ink hover:underline">
+                <div className="pt-4 text-center">
+                  <Button type="button" variant="outline" onClick={loadMore}>
                     {t('showOlder')}
-                  </button>
+                  </Button>
                 </div>
               )}
-            </div>
-          </>
+            </section>
+          </div>
         )}
       </div>
     </DashboardLayout>

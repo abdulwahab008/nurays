@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Copy, Check, ShieldCheck, Clock, CheckCircle2, UploadCloud, X, Image as ImageIcon, Smartphone, Landmark, CreditCard, Wallet, Banknote, Receipt } from 'lucide-react';
+import { Copy, Check, Clock, CheckCircle2, UploadCloud, X, Smartphone, Landmark, CreditCard, Wallet } from 'lucide-react';
 import { orderService, SellerPaymentDetails, SellerPaymentAccount } from '@/lib/services/order.service';
 import { apiClient, apiErrorMessage } from '@/lib/api-client';
 import { formatPrice } from '@/lib/utils';
 import { useToast } from '@/components/ui/toast';
+import { Button } from '@/components/ui/button';
 import { LoadError } from '@/components/ui/LoadError';
 import { useT } from '@/lib/i18n';
 import { commonMessages } from '@/lib/i18n/messages/common';
@@ -233,13 +234,11 @@ export default function ManualPaymentCard({
   // If order is already confirmed as paid, show clean verified card
   if (paymentStatus === 'paid') {
     return (
-      <div className="bg-brand-soft rounded-[20px] p-5 flex items-center gap-3.5">
-        <div className="w-10 h-10 rounded-2xl bg-brand text-on-brand flex items-center justify-center flex-shrink-0">
-          <CheckCircle2 className="w-5 h-5" />
-        </div>
+      <div className="bg-brand-soft text-brand-soft-ink rounded-2xl p-4 flex items-start gap-3">
+        <CheckCircle2 className="mt-0.5 w-5 h-5 shrink-0" aria-hidden />
         <div>
-          <h4 className="font-semibold text-sm text-brand-soft-ink">{t('paidTitle')}</h4>
-          <p className="text-xs text-brand-soft-ink font-medium mt-0.5">
+          <h2 className="text-base font-semibold">{t('paidTitle')}</h2>
+          <p className="text-sm">
             {t('paidText', { amount: formatPrice(totalAmount) })}
           </p>
         </div>
@@ -254,52 +253,37 @@ export default function ManualPaymentCard({
     const methodToDisplay = paymentSenderAccount || localMethod;
 
     return (
-      <div className="bg-accent-soft rounded-[20px] p-5 sm:p-6 space-y-4">
-        <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-accent text-on-accent flex items-center justify-center flex-shrink-0">
-            <Clock className="w-6 h-6 animate-pulse" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="font-semibold text-base text-accent-soft-ink">
-                {t('proofSubmitted')}
-              </h4>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface text-ink">
-                {t('awaitingVerification')}
-              </span>
-            </div>
-            <p className="text-xs text-accent-soft-ink font-medium mt-1 leading-relaxed">
-              {t('notifiedText')}
-            </p>
+      <section className="border-b border-line pb-6 space-y-3">
+        <div className="bg-accent-soft text-accent-soft-ink rounded-2xl p-4 flex items-start gap-3">
+          <Clock className="mt-0.5 w-5 h-5 shrink-0" aria-hidden />
+          <div>
+            <h2 className="text-base font-semibold">{t('proofSubmitted')}</h2>
+            <p className="text-sm font-medium">{t('awaitingVerification')}</p>
+            <p className="mt-1 text-sm">{t('notifiedText')}</p>
           </div>
         </div>
 
-        {/* Details Card */}
-        <div className="bg-surface rounded-2xl border border-accent/50 p-4 space-y-3">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="divide-y divide-line">
+          <div className="flex items-center justify-between flex-wrap gap-2 pb-3">
             <div>
-              <span className="text-[11px] font-bold text-muted block">
+              <span className="text-sm text-muted block">
                 {t('refMethod')}
               </span>
-              <span className="font-semibold text-xs text-ink">
+              <span className="text-base font-semibold text-ink">
                 {tidToDisplay ? <span data-ltr>{tidToDisplay}</span> : methodToDisplay ? t('transferredVia', { method: methodToDisplay }) : t('receiptAttached')}
               </span>
             </div>
 
             {tidToDisplay && !tidToDisplay.includes('(') && (
-              <button
-                onClick={() => copyToClipboard(tidToDisplay, 'tid')}
-                className="p-1.5 rounded-lg bg-raised hover:bg-line text-ink transition-colors text-xs font-bold flex items-center gap-1"
-                title={t('copyReference')}
-              >
-                {copiedKey === 'tid' ? <Check className="w-3.5 h-3.5 text-brand-soft-ink" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{t('copy')}</span>
-              </button>
+              <Button type="button" variant="outline" size="sm" onClick={() => copyToClipboard(tidToDisplay, 'tid')} title={t('copyReference')}>
+                {copiedKey === 'tid' ? <Check className="w-4 h-4 text-brand-ink" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}
+                {t('copy')}
+              </Button>
             )}
           </div>
 
           {proofToDisplay && (
-            <div className="pt-2 border-t border-line flex items-center gap-3">
+            <div className="pt-3 flex items-center gap-3">
               <div className="w-14 h-14 rounded-xl border border-line overflow-hidden bg-raised flex items-center justify-center flex-shrink-0">
                 <img
                   src={proofToDisplay}
@@ -308,10 +292,10 @@ export default function ManualPaymentCard({
                   onClick={paymentProofUrl ? () => openExternal(paymentProofUrl) : undefined}
                 />
               </div>
-              <div className="text-xs">
-                <span className="font-bold text-ink block">{t('screenshotAttached')}</span>
+              <div className="text-sm">
+                <span className="font-semibold text-ink block">{t('screenshotAttached')}</span>
                 {paymentProofUrl && (
-                  <ExternalLink href={paymentProofUrl} className="text-brand-ink hover:underline font-bold text-[11px]">
+                  <ExternalLink href={paymentProofUrl} className="inline-flex min-h-11 items-center text-brand-ink hover:underline font-semibold">
                     {t('viewReceipt')}
                   </ExternalLink>
                 )}
@@ -319,146 +303,98 @@ export default function ManualPaymentCard({
             </div>
           )}
         </div>
-      </div>
+      </section>
     );
   }
 
   if (details?.awaitingAcceptance) {
     return (
-      <div className="bg-raised rounded-[20px] p-5 flex items-start gap-3.5">
-        <div className="w-10 h-10 rounded-2xl bg-surface text-ink flex items-center justify-center flex-shrink-0">
-          <Clock className="w-5 h-5" />
-        </div>
+      <div className="bg-raised rounded-2xl p-4 flex items-start gap-3">
+        <Clock className="mt-0.5 w-5 h-5 shrink-0 text-muted" aria-hidden />
         <div>
-          <h4 className="font-semibold text-sm text-ink">{t('awaitingAcceptTitle', { name: details.sellerName || t('kitchen') })}</h4>
-          <p className="text-xs text-muted font-medium mt-0.5 leading-relaxed">{t('awaitingAcceptText', { amount: formatPrice(totalAmount) })}</p>
+          <h2 className="text-base font-semibold text-ink">{t('awaitingAcceptTitle', { name: details.sellerName || t('kitchen') })}</h2>
+          <p className="text-sm text-muted">{t('awaitingAcceptText', { amount: formatPrice(totalAmount) })}</p>
         </div>
       </div>
     );
   }
 
-  // Payment is pending: show direct kitchen payment details and redesigned submit button
   return (
-    <div className="bg-surface rounded-[20px] border-2 border-brand p-5 sm:p-6 space-y-5">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-soft text-brand-soft-ink text-xs font-semibold mb-2">
-            {t('directBadge')}
-          </div>
-          <h3 className="text-lg font-semibold text-ink">
-            {t('payDirectlyTo', { name: details?.sellerName || t('kitchen') })}
-          </h3>
-          <p className="text-xs text-muted font-medium mt-0.5">
-            {richText(t('transferExact'), { amount: <span className="font-semibold text-ink">{formatPrice(totalAmount)}</span> })}
-          </p>
-        </div>
-
-        <div className="w-11 h-11 rounded-2xl bg-accent-soft text-accent-soft-ink flex items-center justify-center flex-shrink-0" aria-hidden>
-          <Banknote className="w-5 h-5" />
-        </div>
+    <section className="border-b border-line pb-6 space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-ink">{t('payDirectlyTo', { name: details?.sellerName || t('kitchen') })}</h2>
+        <p className="text-sm text-muted">
+          {richText(t('transferExact'), { amount: <span className="font-semibold text-ink">{formatPrice(totalAmount)}</span> })}
+        </p>
       </div>
 
-      {/* Account Info Cards */}
       {loading ? (
-        <div className="p-8 text-center text-muted">
-          <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-          <span className="text-xs font-bold">{t('fetchingAccounts')}</span>
+        <div role="status" className="flex items-center gap-2 py-4 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('fetchingAccounts')}
         </div>
       ) : loadError && !details ? (
         <LoadError compact error={loadError} onRetry={loadDetails} title={t('accountsLoadFailed')} />
       ) : details?.accounts && details.accounts.length > 0 ? (
-        <div className="space-y-3">
+        <ul className="divide-y divide-line border-y border-line">
           {details.accounts.map((acc: SellerPaymentAccount, idx: number) => {
             const ProviderIcon = providerIcon(acc.provider);
             return (
-              <div
-                key={idx}
-                className="bg-raised rounded-2xl p-4 border border-line flex items-center justify-between gap-3 hover:border-brand-300 transition-colors"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <ProviderIcon className="w-4 h-4 text-muted shrink-0" aria-hidden />
-                    <span className="font-semibold text-xs text-ink">
-                      {acc.provider}
-                    </span>
-                    {acc.accountTitle && (
-                      <span className="text-[11px] font-bold text-muted truncate">
-                        • {acc.accountTitle}
-                      </span>
-                    )}
-                  </div>
-                  <div className="font-mono font-semibold text-sm text-ink tracking-wider" data-ltr>
-                    {acc.accountNumber}
-                  </div>
+              <li key={idx} className="flex items-center gap-3 py-3">
+                <ProviderIcon className="w-5 h-5 text-muted shrink-0" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-muted">
+                    <bdi>{acc.provider}</bdi>
+                    {acc.accountTitle && <> · <bdi>{acc.accountTitle}</bdi></>}
+                  </p>
+                  <p className="break-all text-base font-semibold tabular-nums text-ink"><span data-ltr>{acc.accountNumber}</span></p>
                 </div>
-
-                <button
-                  onClick={() => copyToClipboard(acc.accountNumber, `acc-${idx}`)}
-                  className="flex items-center gap-1 px-3 py-2 rounded-xl bg-surface border border-line hover:bg-raised text-ink text-xs font-semibold transition-colors flex-shrink-0 shadow-2xs"
-                >
-                  {copiedKey === `acc-${idx}` ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-brand-soft-ink" />
-                      <span className="text-brand-soft-ink">{t('copied')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-muted" />
-                      <span>{t('copy')}</span>
-                    </>
-                  )}
-                </button>
-              </div>
+                <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => copyToClipboard(acc.accountNumber, `acc-${idx}`)}>
+                  {copiedKey === `acc-${idx}` ? <Check className="w-4 h-4 text-brand-ink" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}
+                  {copiedKey === `acc-${idx}` ? t('copied') : t('copy')}
+                </Button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       ) : (
-        <div className="bg-raised rounded-2xl p-4 border border-line text-xs text-muted">
-          <p className="font-bold text-ink">{t('directTransfer')}</p>
-          <p className="text-[11px] text-muted mt-1">
+        <div className="text-sm">
+          <p className="font-semibold text-ink">{t('directTransfer')}</p>
+          <p className="text-muted">
             {t('pleaseTransfer', { amount: formatPrice(totalAmount) })}
           </p>
         </div>
       )}
 
-      {/* Quick Action Button */}
-      <button
-        onClick={() => setShowSubmitModal(true)}
-        className="w-full py-3.5 px-4 rounded-2xl font-semibold text-sm text-on-brand bg-brand hover:bg-brand-500 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform] flex items-center justify-center gap-2"
-      >
-        <span>{t('iHavePaid')}</span>
-      </button>
+      <Button type="button" onClick={() => setShowSubmitModal(true)} className="w-full">
+        {t('iHavePaid')}
+      </Button>
 
-      {/* Redesigned Submit Payment Proof Modal */}
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="relative w-full max-w-lg bg-surface rounded-2xl shadow-[var(--shadow-hover)] border border-line overflow-hidden flex flex-col max-h-[92vh]">
             {/* Modal Header */}
-            <div className="px-6 py-4 bg-[#0C1016] text-white flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <Receipt className="w-5 h-5" aria-hidden />
-                <div>
-                  <h3 className="font-semibold text-sm">{t('submitProof')}</h3>
-                  <p className="text-[11px] text-muted">
-                    {richText(t('orderTotal'), { amount: <strong className="text-white">{formatPrice(totalAmount)}</strong> })}
-                  </p>
-                </div>
+            <div className="ps-6 pe-3 py-3 flex items-center justify-between border-b border-line">
+              <div>
+                <h2 className="text-lg font-semibold text-ink">{t('submitProof')}</h2>
+                <p className="text-sm text-muted">
+                  {richText(t('orderTotal'), { amount: <strong className="text-ink">{formatPrice(totalAmount)}</strong> })}
+                </p>
               </div>
               <button
                 onClick={() => setShowSubmitModal(false)}
                 aria-label={tc('close')}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm transition-colors"
+                className="size-11 shrink-0 rounded-xl text-muted hover:bg-raised hover:text-ink flex items-center justify-center transition-colors"
               >
-                <X className="w-4 h-4" aria-hidden />
+                <X className="w-5 h-5" aria-hidden />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSubmitPayment} className="p-6 space-y-4 overflow-y-auto">
+            <form onSubmit={handleSubmitPayment} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
               {/* Account Selection */}
               <div>
-                <label className="block text-xs font-semibold text-ink mb-2">
+                <label className="block text-sm font-medium text-ink mb-2">
                   {t('whichAccount')} <span className="text-brand-ink">*</span>
                 </label>
                 {details?.accounts && details.accounts.length > 0 ? (
@@ -471,32 +407,25 @@ export default function ManualPaymentCard({
                           key={i}
                           type="button"
                           onClick={() => setSelectedProvider(acc.provider)}
-                          className={`p-3 rounded-2xl border text-start transition-colors flex items-center gap-2.5 ${
-                            isSelected
-                              ? 'border-brand bg-brand-50/50 shadow-xs ring-1 ring-brand'
-                              : 'border-line bg-surface hover:bg-raised text-ink'
+                          aria-pressed={isSelected}
+                          className={`p-3 rounded-xl border text-start transition-colors flex items-center gap-2.5 ${
+                            isSelected ? 'border-brand bg-brand-soft text-brand-soft-ink' : 'border-line-strong text-ink hover:bg-raised'
                           }`}
                         >
-                          <ProviderIcon className="w-4 h-4 text-muted shrink-0" aria-hidden />
+                          <ProviderIcon className="w-4 h-4 shrink-0" aria-hidden />
                           <div className="min-w-0 flex-1">
-                            <span className="font-semibold text-xs text-ink block truncate">
+                            <span className="text-sm font-semibold block truncate">
                               {acc.provider}
                             </span>
-                            <span className="text-[11px] text-muted font-mono block truncate" data-ltr>
-                              {acc.accountNumber}
-                            </span>
+                            <span className="text-xs tabular-nums block truncate"><bdi dir="ltr">{acc.accountNumber}</bdi></span>
                           </div>
-                          {isSelected && (
-                            <span className="w-5 h-5 rounded-full bg-brand text-on-brand flex items-center justify-center">
-                              <Check className="w-3 h-3" aria-hidden />
-                            </span>
-                          )}
+                          {isSelected && <Check className="w-4 h-4 shrink-0" aria-hidden />}
                         </button>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className="p-3 bg-raised rounded-xl text-xs text-muted font-semibold border border-line">
+                  <div className="text-sm text-muted">
                     {t('transferredTo', { name: details?.sellerName || t('kitchen') })}
                   </div>
                 )}
@@ -504,12 +433,9 @@ export default function ManualPaymentCard({
 
               {/* Screenshot Upload Dropzone */}
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5 flex items-center justify-between">
-                  <span>{t('screenshotLabel')}</span>
-                  <span className="text-[11px] font-bold text-brand-soft-ink bg-brand-soft px-2 py-0.5 rounded-md">
-                    {t('recommended')}
-                  </span>
-                </label>
+                <p className="text-sm font-medium text-ink mb-1.5">
+                  {t('screenshotLabel')} <span className="text-muted font-normal">{t('recommended')}</span>
+                </p>
 
                 <input
                   ref={fileInputRef}
@@ -520,24 +446,17 @@ export default function ManualPaymentCard({
                 />
 
                 {!screenshotPreview ? (
-                  <div
+                  <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-line-strong hover:border-brand bg-raised hover:bg-brand-50/30 rounded-2xl p-5 text-center cursor-pointer transition-colors space-y-2 group"
+                    className="w-full rounded-xl border border-dashed border-line-strong p-5 text-center transition-colors hover:border-brand hover:bg-raised"
                   >
-                    <div className="w-10 h-10 rounded-2xl bg-surface group-hover:bg-brand group-hover:text-on-brand text-muted flex items-center justify-center mx-auto transition-colors shadow-2xs border border-line">
-                      <UploadCloud className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-semibold text-ink group-hover:text-brand-ink transition-colors">
-                        {t('tapToUpload')}
-                      </p>
-                      <p className="text-[11px] text-muted mt-0.5">
-                        {t('supportsFormats')}
-                      </p>
-                    </div>
-                  </div>
+                    <UploadCloud className="mx-auto mb-1.5 w-5 h-5 text-muted" aria-hidden />
+                    <span className="block text-sm font-semibold text-ink">{t('tapToUpload')}</span>
+                    <span className="block text-xs text-muted">{t('supportsFormats')}</span>
+                  </button>
                 ) : (
-                  <div className="relative rounded-2xl border border-line bg-raised p-3 flex items-center gap-3">
+                  <div className="flex items-center gap-3">
                     <div className="w-16 h-16 rounded-xl border border-line overflow-hidden bg-surface flex-shrink-0 flex items-center justify-center">
                       <img
                         src={screenshotPreview}
@@ -546,10 +465,10 @@ export default function ManualPaymentCard({
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-ink truncate">
+                      <p className="text-sm font-semibold text-ink truncate">
                         {screenshotFile?.name || 'receipt-screenshot.png'}
                       </p>
-                      <p className="text-[11px] text-brand-soft-ink font-bold mt-0.5 flex items-center gap-1">
+                      <p className="text-sm text-brand-ink flex items-center gap-1">
                         {uploadingImage ? (
                           <>
                             <span className="w-2.5 h-2.5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
@@ -566,10 +485,11 @@ export default function ManualPaymentCard({
                     <button
                       type="button"
                       onClick={removeScreenshot}
-                      className="w-7 h-7 rounded-full bg-line hover:bg-red-100 hover:text-red-600 text-muted flex items-center justify-center text-xs transition-colors flex-shrink-0"
+                      className="size-11 shrink-0 rounded-xl text-muted hover:bg-red-50 hover:text-red-700 flex items-center justify-center transition-colors"
                       title={t('removeImage')}
+                      aria-label={t('removeImage')}
                     >
-                      <X className="w-3.5 h-3.5" aria-hidden />
+                      <X className="w-4 h-4" aria-hidden />
                     </button>
                   </div>
                 )}
@@ -577,76 +497,64 @@ export default function ManualPaymentCard({
 
               {/* TID / Reference Number (Optional if screenshot is attached) */}
               <div>
-                <label className="block text-xs font-semibold text-ink mb-1">
+                <label htmlFor="transfer-tid" className="block text-sm font-medium text-ink mb-1.5">
                   {t('tidLabel')} <span className="text-muted font-normal">{t('optionalIfScreenshot')}</span>
                 </label>
                 <input
+                  id="transfer-tid"
                   type="text"
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                   placeholder={t('tidPlaceholder')}
                   dir="ltr"
-                  className="w-full px-4 py-2.5 border border-line rounded-xl text-xs font-bold font-mono focus:ring-2 focus:ring-brand focus:border-transparent bg-raised focus:bg-surface"
+                  className="w-full min-h-11 px-4 py-2.5 border border-line-strong rounded-xl bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
                 />
               </div>
 
               {/* Sender Details (Optional) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-ink mb-1">
+                  <label htmlFor="transfer-sender" className="block text-sm font-medium text-ink mb-1.5">
                     {t('senderName')} <span className="text-muted font-normal">{t('optional')}</span>
                   </label>
                   <input
+                    id="transfer-sender"
                     type="text"
                     value={senderName}
                     onChange={(e) => setSenderName(e.target.value)}
                     placeholder={t('senderNamePlaceholder')}
-                    className="w-full px-3 py-2 border border-line rounded-xl text-xs font-semibold focus:ring-2 focus:ring-brand bg-raised focus:bg-surface"
+                    className="w-full min-h-11 px-4 py-2.5 border border-line-strong rounded-xl bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-ink mb-1">
+                  <label htmlFor="transfer-mobile" className="block text-sm font-medium text-ink mb-1.5">
                     {t('senderMobile')} <span className="text-muted font-normal">{t('optional')}</span>
                   </label>
                   <input
+                    id="transfer-mobile"
                     type="text"
                     value={senderAccount}
                     onChange={(e) => setSenderAccount(e.target.value)}
                     placeholder={t('senderMobilePlaceholder')}
                     dir="ltr"
-                    className="w-full px-3 py-2 border border-line rounded-xl text-xs font-semibold focus:ring-2 focus:ring-brand bg-raised focus:bg-surface"
+                    className="w-full min-h-11 px-4 py-2.5 border border-line-strong rounded-xl bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
                   />
                 </div>
               </div>
 
               {/* Modal Actions */}
               <div className="pt-2 flex gap-3">
-                <button
-                  type="submit"
-                  disabled={submitting || uploadingImage || (!transactionId.trim() && !uploadedProofUrl)}
-                  className="flex-1 py-3 px-4 rounded-2xl font-semibold text-sm text-on-brand bg-brand hover:bg-brand-500 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform] shadow-md flex items-center justify-center gap-1.5"
-                >
-                  {submitting ? (
-                    <>
-                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>{t('submitting')}</span>
-                    </>
-                  ) : (
-                    <span>{t('submitVerification')}</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSubmitModal(false)}
-                  className="py-3 px-4 rounded-2xl font-semibold text-xs text-muted bg-raised hover:bg-line transition-colors"
-                >
+                <Button type="submit" disabled={submitting || uploadingImage || (!transactionId.trim() && !uploadedProofUrl)} className="flex-1">
+                  {submitting ? t('submitting') : t('submitVerification')}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setShowSubmitModal(false)}>
                   {tc('cancel')}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { loginUrlHere } from '@/lib/auth-redirect';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, Mail, MessageSquare, Smartphone } from 'lucide-react';
+import { Mail, MessageSquare, Smartphone } from 'lucide-react';
 import {
   DashboardLayout,
   SELLER_SIDEBAR_ITEMS,
@@ -13,6 +13,7 @@ import {
   HUB_MANAGER_SIDEBAR_ITEMS,
 } from '@/components/layout/DashboardShell';
 import { useAuthStore, hasSession } from '@/lib/store/auth-store';
+import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { LoadError } from '@/components/ui/LoadError';
 import { apiClient, apiErrorMessage } from '@/lib/api-client';
@@ -139,40 +140,37 @@ export default function NotificationSettingsPage() {
 
   return (
     <DashboardLayout title={t('notificationSettings')} subtitle={t('notificationSettingsSub')} sidebarItems={sidebar} userType={layoutRole}>
-      <div className="max-w-3xl mx-auto space-y-5 pb-16">
-        <div className="rounded-[24px] border border-line bg-surface p-5 sm:p-6" data-testid="push-device">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-ink flex items-center justify-center shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div className="flex-1">
-              <h2 className="text-sm font-bold text-ink">{t('pushOnDevice')}</h2>
-              <p className="text-xs text-muted mt-1">{pushState ? t(PUSH_TEXT[pushState]) : t('checking')}</p>
+      <div className="max-w-3xl space-y-8 pb-16">
+        <section className="rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)] p-4 sm:p-6" data-testid="push-device">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-48">
+              <h2 className="text-lg font-semibold text-ink">{t('pushOnDevice')}</h2>
+              <p className="text-sm text-muted mt-0.5">{pushState ? t(PUSH_TEXT[pushState]) : t('checking')}</p>
               {role === 'seller' && pushState === 'off' && (
-                <p className="text-xs text-accent-soft-ink mt-1">{t('sellerPushHint')}</p>
+                <p className="text-sm text-accent-soft-ink mt-1">{t('sellerPushHint')}</p>
               )}
             </div>
             {(pushState === 'off' || pushState === 'on') && (
-              <button
+              <Button
                 type="button"
+                variant={pushState === 'on' ? 'outline' : 'default'}
                 disabled={busy}
                 onClick={() => changePush(pushState !== 'on')}
-                className={`px-4 py-2 rounded-xl text-sm font-bold disabled:opacity-50 ${pushState === 'on' ? 'border border-line-strong text-ink' : 'bg-brand text-on-brand'}`}
                 data-testid="push-toggle"
               >
                 {busy ? t('oneMoment') : pushState === 'on' ? t('turnOff') : t('turnOn')}
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </section>
 
         {!settings ? (
-          loadError ? <LoadError error={loadError} onRetry={load} title={t('loadSettingsFailed')} /> : <div className="h-48 rounded-[24px] bg-raised animate-pulse" />
+          loadError ? <LoadError error={loadError} onRetry={load} title={t('loadSettingsFailed')} /> : <div className="h-48 rounded-[20px] bg-raised motion-safe:animate-pulse" aria-hidden />
         ) : (
-          <div className="rounded-[24px] border border-line bg-surface overflow-hidden" data-testid="notification-preferences">
-            <div className="px-5 sm:px-6 pt-5">
-              <h2 className="text-sm font-bold text-ink">{t('whatYouHear')}</h2>
-              <p className="text-xs text-muted mt-1">
+          <section data-testid="notification-preferences">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight text-ink">{t('whatYouHear')}</h2>
+              <p className="text-sm text-muted mt-0.5">
                 {t('everythingAppearsUnder')}{' '}
                 <Link href={role === 'seller' ? '/sellers/notifications' : '/notifications'} className="underline">
                   {t('notifications')}
@@ -181,9 +179,9 @@ export default function NotificationSettingsPage() {
               </p>
             </div>
             <table className="w-full text-sm mt-4">
-              <thead className="bg-raised text-xs text-muted">
+              <thead className="border-b border-line text-xs text-muted">
                 <tr>
-                  <th className="px-5 sm:px-6 py-2 text-start font-semibold">{t('kind')}</th>
+                  <th className="py-2 pe-3 text-start font-semibold">{t('kind')}</th>
                   {CHANNELS.map((c) => (
                     <th key={c.id} className="px-3 py-2 font-semibold">
                       <span className="inline-flex items-center gap-1">
@@ -194,12 +192,12 @@ export default function NotificationSettingsPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-line border-b border-line">
                 {settings.categories.map((category) => (
                   <tr key={category}>
-                    <td className="px-5 sm:px-6 py-4">
-                      <p className="font-semibold text-ink">{t(copy[category].title)}</p>
-                      <p className="text-xs text-muted">{copy[category].text ? t(copy[category].text) : ''}</p>
+                    <td className="py-4 pe-3">
+                      <p className="text-base font-semibold text-ink">{t(copy[category].title)}</p>
+                      <p className="text-sm text-muted">{copy[category].text ? t(copy[category].text) : ''}</p>
                     </td>
                     {CHANNELS.map((c) => {
                       const available = settings.channels[c.id].available;
@@ -226,7 +224,7 @@ export default function NotificationSettingsPage() {
               </tbody>
             </table>
             {CHANNELS.some((c) => !settings.channels[c.id].available) && (
-              <ul className="px-5 sm:px-6 py-4 border-t border-line text-xs text-muted space-y-1">
+              <ul className="py-3 text-sm text-muted space-y-1">
                 {CHANNELS.filter((c) => !settings.channels[c.id].available).map((c) => (
                   <li key={c.id}>
                     {t(c.labelKey)}: {settings.channels[c.id].reason}
@@ -234,7 +232,7 @@ export default function NotificationSettingsPage() {
                 ))}
               </ul>
             )}
-          </div>
+          </section>
         )}
       </div>
     </DashboardLayout>

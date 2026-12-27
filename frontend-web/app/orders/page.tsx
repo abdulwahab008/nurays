@@ -4,10 +4,11 @@ import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { loginUrlHere } from '@/lib/auth-redirect';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ShoppingBag, Package, RotateCcw, Search, X } from 'lucide-react';
+import { ShoppingBag, RotateCcw, Search, X } from 'lucide-react';
 import { orderService, Order } from '@/lib/services/order.service';
 import { formatPrice, formatDateTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { CoverImage } from '@/components/ui/CoverImage';
 import { LoadError } from '@/components/ui/LoadError';
 import { useAuthStore, hasSession } from '@/lib/store/auth-store';
 import { DashboardLayout } from '@/components/layout/DashboardShell';
@@ -252,7 +253,7 @@ function OrdersContent() {
       }
 
       return true;
-    }).sort((a, b) => Number(ACTIVE_STATUSES.includes(getOrderStatus(b))) - Number(ACTIVE_STATUSES.includes(getOrderStatus(a))));
+    });
   }, [orders, filter, searchQuery]);
 
   const getStatusBadge = (status: string) => ({
@@ -263,28 +264,119 @@ function OrdersContent() {
         : status.replace(/_/g, ' '),
   });
 
+  const listed = filteredOrders as ListedOrder[];
+  const current = listed.filter((o) => ACTIVE_STATUSES.includes(getOrderStatus(o)));
+  const earlier = listed.filter((o) => !ACTIVE_STATUSES.includes(getOrderStatus(o)));
+
+  const orderRow = (order: ListedOrder) => {
+    const status = getOrderStatus(order);
+    const unpaid = awaitingPayment(status, order.paymentMethod, order.paymentStatus);
+    const badge = getStatusBadge(unpaid ? 'pending_payment' : status);
+    const isActive = ACTIVE_STATUSES.includes(status);
+    const items = order.items ?? [];
+    const itemCount = items.length || order.itemsCount || 1;
+    const note = paymentNote(status, order.paymentMethod, order.paymentStatus);
+    const showNote = SHOWN_PAYMENT_NOTES.includes(note) && !(unpaid && note === 'awaitingPayment');
+    const kitchen = items[0]?.seller?.businessName;
+    const progress = isActive && !unpaid ? orderProgress(status, order.deliveryType) : null;
+
+    return (
+      <li key={order.id} className={`relative flex gap-3 sm:gap-4 ${isActive ? 'p-4 sm:p-6' : 'py-4'}`} data-testid="order-card">
+        <div className={`shrink-0 overflow-hidden rounded-[14px] ${isActive ? 'size-18 sm:size-24' : 'size-14 sm:size-18'}`}>
+          <CoverImage src={items[0]?.productImage} alt="" label={items[0]?.productName ?? kitchen ?? ''} size="sm" className="size-full" />
+        </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className={`flex gap-x-3 gap-y-1.5 ${isActive ? 'flex-col-reverse items-start sm:flex-row sm:justify-between' : 'items-start justify-between'}`}>
+            <div className="min-w-0 max-w-full">
+              <Link
+                href={`/orders/${order.id}`}
+                className={`block truncate font-semibold text-ink hover:underline after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand ${
+                  isActive ? 'text-lg sm:text-xl after:rounded-[20px]' : 'after:rounded-xl'
+                }`}
+              >
+                {kitchen || t('list.orderNumber', { number: order.orderNumber })}
+              </Link>
+              {kitchen && (
+                <p className="text-xs text-muted tabular-nums">
+                  <bdi>#{order.orderNumber}</bdi>
+                </p>
+              )}
+            </div>
+            <OrderStatusPill status={unpaid ? 'pending_payment' : status} label={badge.label} className="shrink-0" />
+          </div>
+
+          <p className={`truncate text-sm ${isActive ? 'text-ink' : 'text-muted'}`}>
+            {items.length > 0
+              ? items.map((it) => `${it.quantity || 1}× ${it.productName || it.product?.name || t('list.dishFallback')}`).join(', ')
+              : itemCount !== 1
+                ? t('list.itemsInOrder', { count: itemCount })
+                : t('list.oneItemInOrder')}
+          </p>
+
+          {progress && (
+            <div data-testid="order-progress" className="max-w-md py-1">
+              <p className="text-xs text-muted">
+                {t('list.step', { step: progress.reached + 1, total: progress.steps.length })}
+              </p>
+              <div
+                role="progressbar"
+                aria-valuemin={1}
+                aria-valuemax={progress.steps.length}
+                aria-valuenow={progress.reached + 1}
+                aria-valuetext={t('list.step', { step: progress.reached + 1, total: progress.steps.length })}
+                className="mt-1 h-1.5 rounded-full bg-raised overflow-hidden"
+              >
+                <div className="h-full rounded-full bg-brand" style={{ width: `${((progress.reached + 1) / progress.steps.length) * 100}%` }} />
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 text-sm text-muted">
+              <bdi dir="ltr" className={`font-semibold tabular-nums ${status === 'cancelled' ? 'text-muted' : 'text-ink'}`}>
+                {formatPrice(order.totalAmount)}
+              </bdi>
+              {' · '}
+              <bdi>{formatDateTime(order.createdAt)}</bdi>
+              {showNote && <span data-testid="payment-note"> · {t(`list.pay.${note}`)}</span>}
+            </p>
+            {['delivered', 'completed', 'cancelled'].includes(status) && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={(e) => handleReorder(e, order)}
+                disabled={reorderingId === order.id}
+                className="relative z-10 shrink-0"
+                title={t('list.reorderTitle')}
+              >
+                <RotateCcw className={`w-3.5 h-3.5 ${reorderingId === order.id ? 'animate-spin' : ''}`} aria-hidden />
+                {t('list.reorder')}
+              </Button>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
   return (
     <DashboardLayout
       title={t('list.title')}
       subtitle={t('list.subtitle')}
       userType="customer"
     >
-      <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      <div className="space-y-6 pb-12">
         {loadError && !loading && orders.length === 0 ? (
           <LoadError error={loadError} onRetry={() => loadOrders()} title={t('list.loadFailed')} />
         ) : (
         <>
         {!loading && totalOrdersCount === 0 && orders.length === 0 ? (
-          <div className="bg-surface rounded-[24px] p-8 sm:p-12 text-center border border-line" data-testid="orders-empty">
-            <div className="w-16 h-16 rounded-2xl bg-brand-soft flex items-center justify-center mx-auto mb-4 text-brand-soft-ink">
-              <Package className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-bold text-ink mb-2">{t('list.emptyAllTitle')}</h3>
+          <div className="py-12 text-center" data-testid="orders-empty">
+            <h2 className="text-xl font-bold text-ink mb-2">{t('list.emptyAllTitle')}</h2>
             <p className="text-sm text-muted max-w-md mx-auto mb-6">{t('list.emptyAllBody')}</p>
-            <Link href="/kitchens">
-              <Button className="min-h-11 px-6 rounded-xl">
-                <ShoppingBag className="w-4 h-4" /> {t('list.exploreKitchens')}
-              </Button>
+            <Link href="/kitchens" className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-500">
+              <ShoppingBag className="w-4 h-4" aria-hidden /> {t('list.exploreKitchens')}
             </Link>
           </div>
         ) : (
@@ -348,118 +440,34 @@ function OrdersContent() {
             <p className="text-sm text-muted">{t('list.loadingTitle')}</p>
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="bg-surface rounded-[20px] p-8 text-center border border-line">
-            <h3 className="text-lg font-semibold text-ink mb-1">
+          <div className="py-10 text-center">
+            <h2 className="text-lg font-semibold text-ink mb-1">
               {searchQuery ? t('list.emptySearchTitle') : filter === 'all' ? t('list.emptyAllTitle') : t(`list.emptyTitle.${filter as 'active' | 'past' | 'cancelled'}`)}
-            </h3>
+            </h2>
             <p className="text-sm text-muted max-w-md mx-auto">
               {searchQuery ? t('list.emptySearchBody', { query: searchQuery }) : filter === 'all' ? t('list.emptyAllBody') : t(`list.emptyBody.${filter as 'active' | 'past' | 'cancelled'}`)}
             </p>
           </div>
         ) : (
-          <ul className="space-y-3" data-testid="orders-list">
-            {(filteredOrders as ListedOrder[]).map((order) => {
-              const status = getOrderStatus(order);
-              const unpaid = awaitingPayment(status, order.paymentMethod, order.paymentStatus);
-              const badge = getStatusBadge(unpaid ? 'pending_payment' : status);
-              const isActive = ACTIVE_STATUSES.includes(status);
-              const items = order.items ?? [];
-              const itemCount = items.length || order.itemsCount || 1;
-              const note = paymentNote(status, order.paymentMethod, order.paymentStatus);
-              const showNote = SHOWN_PAYMENT_NOTES.includes(note) && !(unpaid && note === 'awaitingPayment');
-              const kitchen = items[0]?.seller?.businessName;
-              const progress = isActive && !unpaid ? orderProgress(status, order.deliveryType) : null;
-
-              return (
-                <li
-                  key={order.id}
-                  className={`relative bg-surface rounded-[20px] border transition-colors ${
-                    isActive ? 'border-brand/50 shadow-[var(--shadow-card)]' : 'border-line hover:border-line-strong'
-                  }`}
-                  data-testid="order-card"
-                >
-                  <div className="p-4 sm:p-5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link
-                          href={`/orders/${order.id}`}
-                          className="block truncate font-semibold text-ink hover:underline after:absolute after:inset-0 after:rounded-[20px]"
-                        >
-                          {kitchen || t('list.orderNumber', { number: order.orderNumber })}
-                        </Link>
-                        {kitchen && (
-                          <p className="text-xs text-muted tabular-nums">
-                            <bdi>#{order.orderNumber}</bdi>
-                          </p>
-                        )}
-                      </div>
-                      <OrderStatusPill status={unpaid ? 'pending_payment' : status} label={badge.label} className="shrink-0" />
-                    </div>
-
-                    {progress && (
-                      <div data-testid="order-progress">
-                        <p className="text-xs text-muted">
-                          {t('list.step', { step: progress.reached + 1, total: progress.steps.length })}
-                        </p>
-                        <div
-                          role="progressbar"
-                          aria-valuemin={1}
-                          aria-valuemax={progress.steps.length}
-                          aria-valuenow={progress.reached + 1}
-                          aria-valuetext={t('list.step', { step: progress.reached + 1, total: progress.steps.length })}
-                          className="mt-1 h-1.5 rounded-full bg-raised overflow-hidden"
-                        >
-                          <div className="h-full rounded-full bg-brand" style={{ width: `${((progress.reached + 1) / progress.steps.length) * 100}%` }} />
-                        </div>
-                      </div>
-                    )}
-
-                    <p className={`text-sm truncate ${isActive ? 'text-ink' : 'text-muted'}`}>
-                      {items.length > 0
-                        ? items.map((it) => `${it.quantity || 1}× ${it.productName || it.product?.name || t('list.dishFallback')}`).join(', ')
-                        : itemCount !== 1
-                          ? t('list.itemsInOrder', { count: itemCount })
-                          : t('list.oneItemInOrder')}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="min-w-0 flex-1 text-sm text-muted">
-                        <bdi dir="ltr" className={`font-semibold tabular-nums ${status === 'cancelled' ? 'text-muted' : 'text-ink'}`}>
-                          {formatPrice(order.totalAmount)}
-                        </bdi>
-                        {' · '}
-                        <bdi>{formatDateTime(order.createdAt)}</bdi>
-                        {showNote && <span data-testid="payment-note"> · {t(`list.pay.${note}`)}</span>}
-                      </p>
-                      {['delivered', 'completed', 'cancelled'].includes(status) && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => handleReorder(e, order)}
-                          disabled={reorderingId === order.id}
-                          className="relative z-10 min-h-11 shrink-0"
-                          title={t('list.reorderTitle')}
-                        >
-                          <RotateCcw className={`w-3.5 h-3.5 ${reorderingId === order.id ? 'animate-spin' : ''}`} />
-                          {t('list.reorder')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="space-y-8" data-testid="orders-list">
+            {/* The page's one raised card: what is still on its way. Everything over is a flat row under it. */}
+            {current.length > 0 && (
+              <ul className="divide-y divide-line overflow-hidden rounded-[20px] border border-line bg-surface shadow-[var(--shadow-card)]" data-testid="current-orders">
+                {current.map(orderRow)}
+              </ul>
+            )}
+            {earlier.length > 0 && (
+              <section>
+                {current.length > 0 && <h2 className="mb-2 text-lg font-semibold tracking-tight text-ink sm:text-[22px]">{t('list.earlier')}</h2>}
+                <ul className="divide-y divide-line border-y border-line">{earlier.map(orderRow)}</ul>
+              </section>
+            )}
+          </div>
         )}
 
         {hasMore && !loading && (
           <div className="mt-6 text-center">
-            <Button
-              onClick={() => loadOrders(page + 1)}
-              disabled={loadingMore}
-              className="h-11 px-6 rounded-xl text-sm font-bold bg-surface border border-line-strong hover:bg-raised text-ink"
-            >
+            <Button variant="outline" onClick={() => loadOrders(page + 1)} disabled={loadingMore}>
               {loadingMore ? tc('loading') : t('list.loadMore', { loaded: orders.length, total: totalOrdersCount })}
             </Button>
             {filter !== 'all' && (

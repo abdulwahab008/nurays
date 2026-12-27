@@ -14,7 +14,6 @@ import {
   Snowflake,
   ArrowRight,
   Minus,
-  ShoppingBag,
   ChefHat,
   Plus,
 } from 'lucide-react';
@@ -50,6 +49,14 @@ interface CatalogPromotion {
   minOrderAmount?: number;
   maxDiscountAmount?: number | null;
 }
+
+const CUISINE_SHORTCUTS = [
+  { label: 'pill.biryani', query: 'category=biryani' },
+  { label: 'pill.paratha', query: 'category=paratha' },
+  { label: 'pill.frozen', query: 'productType=frozen' },
+  { label: 'pill.kebab', query: 'category=bbq' },
+  { label: 'pill.kheer', query: 'category=desserts' },
+] as const;
 
 function localItemsToCartResponse(localItems: LocalCartItem[]): CartResponse {
   const subtotal = localItems.reduce((acc, i) => acc + (i.subtotal || i.unitPrice * i.quantity), 0);
@@ -395,12 +402,9 @@ export default function CartPage() {
         subtitle={t('cartLoadingSubtitle')}
         userType="customer"
       >
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center p-8 bg-surface rounded-2xl border border-line shadow-xs max-w-sm">
-            <div className="w-10 h-10 border-3 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-            <p className="text-sm font-bold text-ink">{t('loadingTray')}</p>
-            <p className="text-xs text-muted mt-1">{t('loadingTrayHint')}</p>
-          </div>
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('loadingTray')}
         </div>
       </DashboardLayout>
     );
@@ -425,75 +429,46 @@ export default function CartPage() {
         subtitle=""
         userType="customer"
       >
-        <div className="max-w-2xl mx-auto my-6">
-          <div className="rounded-[24px] bg-surface border border-line p-8 sm:p-12 text-center">
+        <div className="max-w-2xl mx-auto py-8 text-center">
+          <h2 className="text-2xl sm:text-[28px] font-semibold text-ink tracking-tight mb-2">
+            {t('emptyTitle')}
+          </h2>
+          <p className="text-sm text-muted max-w-md mx-auto leading-relaxed mb-6">
+            {t('emptyText')}
+          </p>
 
-            {/* Tray Icon */}
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-soft mb-5">
-              <ShoppingBag className="w-8 h-8 text-brand-soft-ink" aria-hidden />
+          {/* Quick Cuisine Shortcut Pills */}
+          <div className="mb-8">
+            <span className="text-sm font-semibold text-muted block mb-2.5">
+              {t('popularNearby')}
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-2 max-w-lg mx-auto">
+              {CUISINE_SHORTCUTS.map(({ label, query }) => (
+                <Link
+                  key={label}
+                  href={`/products?${query}`}
+                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
+                >
+                  {t(label)}
+                </Link>
+              ))}
             </div>
+          </div>
 
-            <h2 className="text-2xl sm:text-[28px] font-semibold text-ink tracking-tight mb-2">
-              {t('emptyTitle')}
-            </h2>
-            <p className="text-sm text-muted max-w-md mx-auto leading-relaxed mb-6">
-              {t('emptyText')}
-            </p>
-
-            {/* Quick Cuisine Shortcut Pills */}
-            <div className="mb-8">
-              <span className="text-sm font-semibold text-muted block mb-2.5">
-                {t('popularNearby')}
+          {/* Primary Action Button */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link href="/products" className="w-full sm:w-auto">
+              <span className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-brand hover:bg-brand-500 text-on-brand text-[15px] font-semibold transition-colors active:scale-95 cursor-pointer">
+                <span>{t('discoverDishes')}</span>
+                <ArrowRight className="rtl:-scale-x-100 w-4 h-4" />
               </span>
-              <div className="flex flex-wrap items-center justify-center gap-2 max-w-lg mx-auto">
-                <Link
-                  href="/products?category=biryani"
-                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
-                >
-                  {t('pill.biryani')}
-                </Link>
-                <Link
-                  href="/products?category=paratha"
-                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
-                >
-                  {t('pill.paratha')}
-                </Link>
-                <Link
-                  href="/products?productType=frozen"
-                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
-                >
-                  {t('pill.frozen')}
-                </Link>
-                <Link
-                  href="/products?category=bbq"
-                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
-                >
-                  {t('pill.kebab')}
-                </Link>
-                <Link
-                  href="/products?category=desserts"
-                  className="inline-flex items-center h-11 px-4 rounded-full bg-surface border border-line text-sm font-semibold text-ink hover:border-brand hover:text-brand-ink transition-colors"
-                >
-                  {t('pill.kheer')}
-                </Link>
-              </div>
-            </div>
-
-            {/* Primary Action Button */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link href="/products" className="w-full sm:w-auto">
-                <span className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl bg-brand hover:bg-brand-500 text-on-brand text-[15px] font-semibold transition-colors active:scale-95 cursor-pointer">
-                  <span>{t('discoverDishes')}</span>
-                  <ArrowRight className="rtl:-scale-x-100 w-4 h-4" />
-                </span>
-              </Link>
-              <Link href="/kitchens" className="w-full sm:w-auto">
-                <span className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl border border-line-strong text-ink text-[15px] font-bold hover:bg-raised transition-colors cursor-pointer">
-                  <ChefHat className="w-4 h-4 text-muted" />
-                  <span>{t('browseKitchens')}</span>
-                </span>
-              </Link>
-            </div>
+            </Link>
+            <Link href="/kitchens" className="w-full sm:w-auto">
+              <span className="w-full sm:w-auto inline-flex items-center justify-center gap-2 h-12 px-6 rounded-xl border border-line-strong text-ink text-[15px] font-bold hover:bg-raised transition-colors cursor-pointer">
+                <ChefHat className="w-4 h-4 text-muted" />
+                <span>{t('browseKitchens')}</span>
+              </span>
+            </Link>
           </div>
         </div>
       </DashboardLayout>
@@ -516,18 +491,17 @@ export default function CartPage() {
       userType="customer"
     >
       <div className="space-y-6 pb-12">
-        {/* The kitchen the tray is from, said once, with the way back to its menu */}
+        {/* Where the kitchen is (its name is in the band above) and the way back to its menu */}
         {activeSeller && (
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-            <div className="min-w-0">
-              <p className="font-semibold text-ink break-words">{activeSeller.businessName}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted">
               {activeSeller.community?.name && (
-                <p className="flex items-center gap-1 text-sm text-muted truncate">
-                  <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden />
-                  <span>{activeSeller.community.name}</span>
-                </p>
+                <>
+                  <MapPin className="w-4 h-4 shrink-0" aria-hidden />
+                  <span className="truncate">{activeSeller.community.name}</span>
+                </>
               )}
-            </div>
+            </p>
             <Link
               href={`/kitchens/${activeSeller.id}`}
               className="shrink-0 inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-brand-ink hover:underline whitespace-nowrap"
@@ -576,11 +550,11 @@ export default function CartPage() {
         )}
 
         {/* Main Grid: Left Cart Items, Right Order Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-10 items-start">
           {/* ── LEFT: DISH ITEMS ── */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-ink">{t('selectedDishes')}</h2>
+              <h2 className="text-lg font-semibold tracking-tight text-ink">{t('selectedDishes')}</h2>
 
               <button
                 type="button"
@@ -592,8 +566,7 @@ export default function CartPage() {
               </button>
             </div>
 
-            {/* Dish Item Cards */}
-            <div className="bg-surface rounded-2xl border border-line divide-y divide-line">
+            <div className="border-y border-line divide-y divide-line">
               {cart.items.map((item, itemIndex) => {
                 const promos = trayDeals.applied[itemIndex];
                 const originalPrice = item.variant?.price ?? item.product.price;
@@ -603,12 +576,12 @@ export default function CartPage() {
                 const isItemUpdating = updatingItem === item.id;
 
                 return (
-                  <div key={item.id} className="p-4">
+                  <div key={item.id} className="py-4">
                     <div className="flex gap-4 items-start">
                       {/* Dish Thumbnail */}
                       <Link
                         href={`/products/${item.product.id}`}
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-raised overflow-hidden shrink-0 relative block"
+                        className="size-18 sm:size-20 rounded-[14px] bg-raised overflow-hidden shrink-0 block"
                       >
                         {item.product.image ? (
                           <img
@@ -621,37 +594,33 @@ export default function CartPage() {
                         ) : (
                           <CoverImage alt={item.product.name} label={item.product.name} size="sm" className="w-full h-full" />
                         )}
-                        <span
-                          className={`absolute bottom-1 start-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium flex items-center gap-1 ${
-                            isFrozenItem(item) ? 'bg-frozen-soft text-frozen-ink' : 'bg-surface/95 text-ink'
-                          }`}
-                        >
-                          {isFrozenItem(item) ? (
-                            <>
-                              <Snowflake className="w-2.5 h-2.5" />
-                              <span>{t('frozen')}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Flame className="w-2.5 h-2.5" />
-                              <span>{t('fresh')}</span>
-                            </>
-                          )}
-                        </span>
                       </Link>
 
                       {/* Dish Info */}
                       <div className="flex-1 min-w-0">
-                        <Link href={`/products/${item.product.id}`}>
-                          <h3 className="text-[15px] font-semibold text-ink hover:underline leading-snug">{item.product.name}</h3>
+                        <Link href={`/products/${item.product.id}`} className="-my-3 block py-3">
+                          <h3 className="text-base font-semibold text-ink hover:underline leading-snug">{item.product.name}</h3>
                         </Link>
 
-                        {promotionLabel && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-soft text-accent-soft-ink text-xs font-medium mt-1.5">
-                            <Tag className="w-3 h-3" aria-hidden />
-                            <span>{promotionLabel}</span>
-                          </span>
-                        )}
+                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                          {isFrozenItem(item) ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-frozen-soft px-2 py-0.5 text-frozen-ink">
+                              <Snowflake className="w-3 h-3" aria-hidden />
+                              {t('frozen')}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-muted">
+                              <Flame className="w-3 h-3" aria-hidden />
+                              {t('fresh')}
+                            </span>
+                          )}
+                          {promotionLabel && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-accent-soft-ink">
+                              <Tag className="w-3 h-3" aria-hidden />
+                              {promotionLabel}
+                            </span>
+                          )}
+                        </p>
 
                         {/* Quantity and Price Row */}
                         <div className="mt-3 flex items-center justify-between gap-3">
@@ -701,13 +670,13 @@ export default function CartPage() {
 
           {/* ── RIGHT: ORDER SUMMARY ── */}
           <div className="lg:col-span-1 sticky top-[calc(5rem+var(--safe-top))]">
-            <div className="bg-surface rounded-2xl border border-line shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
-              <h3 className="text-base font-semibold text-ink flex items-center justify-between">
+            <div className="bg-surface rounded-[20px] border border-line shadow-[var(--shadow-card)] p-5 sm:p-6 space-y-4">
+              <h2 className="text-lg font-semibold text-ink flex items-center justify-between">
                 <span>{t('orderSummary')}</span>
                 <span className="text-sm font-normal text-muted">
                   {t(trayCount === 1 ? 'itemsOne' : 'itemsMany', { count: trayCount })}
                 </span>
-              </h3>
+              </h2>
 
               {/* Cost Rows */}
               <div className="space-y-2.5 text-sm">

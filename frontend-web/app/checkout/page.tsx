@@ -1,18 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { loginUrlHere } from '@/lib/auth-redirect';
 import { getPromotionLabel, priceTray } from '@/lib/pricing';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  MapPin,
   Clock,
   Check,
   ArrowRight,
-  ShieldCheck,
   Tag,
-  ShoppingBag,
   Plus,
   Minus,
   ChevronRight,
@@ -94,6 +91,43 @@ const validatePromo = async (code: string, cartTotal: number): Promise<AppliedPr
   const res = await apiClient.post<{ success: boolean; data: AppliedPromo }>('/promotions/validate', { code: code.trim(), cartTotal });
   return res.data?.success && res.data?.data ? { code: res.data.data.code, discountAmount: res.data.data.discountAmount } : null;
 };
+
+interface PaymentOptionProps {
+  value: PaymentMethod;
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  /** A word next to the name, such as "Recommended". */
+  tag?: string;
+  hint: ReactNode;
+  /** Shown under the hint once this way of paying is chosen. */
+  note?: ReactNode;
+  disabled?: boolean;
+}
+
+function PaymentOption({ value, checked, onSelect, title, tag, hint, note, disabled = false }: PaymentOptionProps) {
+  return (
+    <label className={`flex items-start gap-3 py-3 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+      <input
+        type="radio"
+        name="paymentMethod"
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={onSelect}
+        className="mt-0.5 accent-brand size-5 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className={`text-base font-semibold ${disabled ? 'text-muted' : 'text-ink'}`}>{title}</span>
+          {tag && <span className="text-xs text-muted">{tag}</span>}
+        </div>
+        <p className="text-sm text-muted">{hint}</p>
+        {checked && note && <p className="mt-1.5 text-sm text-ink">{note}</p>}
+      </div>
+    </label>
+  );
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -505,9 +539,9 @@ export default function CheckoutPage() {
   if (loading) {
     return (
       <DashboardLayout title={t('checkoutTitle')} subtitle={t('checkoutSubtitle')} userType="customer">
-        <div className="max-w-5xl mx-auto py-12 flex flex-col items-center justify-center gap-3">
-          <div className="w-8 h-8 border-3 border-brand border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-muted">{t('preparingSummary')}</p>
+        <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted">
+          <span className="w-4 h-4 border-2 border-brand border-t-transparent rounded-full animate-spin" aria-hidden />
+          {t('preparingSummary')}
         </div>
       </DashboardLayout>
     );
@@ -526,16 +560,11 @@ export default function CheckoutPage() {
   if (!cart || cart.items.length === 0) {
     return (
       <DashboardLayout title={t('checkoutTitle')} subtitle={t('checkoutSubtitle')} userType="customer">
-        <div className="max-w-md mx-auto my-12 bg-surface rounded-2xl p-8 border border-line text-center">
-          <div className="w-16 h-16 bg-brand-soft rounded-2xl flex items-center justify-center mx-auto mb-4 text-brand-soft-ink">
-            <ShoppingBag className="w-8 h-8" />
-          </div>
-          <h2 className="text-xl font-semibold text-ink tracking-tight mb-1.5">{t('trayEmptyTitle')}</h2>
-          <p className="text-xs text-muted mb-6">{t('trayEmptyText')}</p>
-          <Link href="/kitchens">
-            <Button className="w-full bg-brand hover:bg-brand-500 text-on-brand font-semibold py-2.5 rounded-xl">
-              {t('browseKitchens')}
-            </Button>
+        <div className="max-w-md mx-auto py-12 text-center">
+          <h2 className="text-2xl font-semibold text-ink tracking-tight mb-2">{t('trayEmptyTitle')}</h2>
+          <p className="text-sm text-muted mb-6">{t('trayEmptyText')}</p>
+          <Link href="/kitchens" className="inline-flex h-11 items-center rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-500">
+            {t('browseKitchens')}
           </Link>
         </div>
       </DashboardLayout>
@@ -588,21 +617,23 @@ export default function CheckoutPage() {
     </>
   );
 
+  // The order summary is the page's one raised card; these sections are flat, a line between them.
+  const section = 'space-y-3 border-t border-line pt-5 first:border-t-0 first:pt-0';
+  const sectionTitle = 'min-w-0 text-lg font-semibold tracking-tight text-ink';
+  const option = (value: PaymentMethod) => ({ value, checked: paymentMethod === value, onSelect: () => setPaymentMethod(value) });
+
   return (
     <DashboardLayout title={t('checkoutTitle')} subtitle={t('reviewSubtitle')} userType="customer">
-      <div className="max-w-6xl mx-auto pb-28 lg:pb-16">
-        {/* Kitchen Origin Header Banner */}
-        <div className="mb-6 pb-4 border-b border-line flex items-center justify-between gap-3">
+      <div className="pb-28 lg:pb-16">
+        <div className="mb-5 flex items-center justify-between gap-3">
           <span className="min-w-0 break-words font-semibold text-ink">{sellerTitle}</span>
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              href="/cart"
-              className="min-h-11 text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <span>{t('editTray')}</span>
-              <ChevronRight className="rtl:-scale-x-100 w-4 h-4" aria-hidden />
-            </Link>
-          </div>
+          <Link
+            href="/cart"
+            className="shrink-0 min-h-11 text-sm font-semibold text-brand-ink hover:underline inline-flex items-center gap-1 whitespace-nowrap"
+          >
+            <span>{t('editTray')}</span>
+            <ChevronRight className="rtl:-scale-x-100 w-4 h-4" aria-hidden />
+          </Link>
         </div>
 
         {unavailableReason && <KitchenUnavailable reason={unavailableReason} kitchen={sellerTitle} className="mb-6" />}
@@ -619,7 +650,7 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Main Checkout Columns (7 of 12) */}
           <div className="lg:col-span-7 space-y-6">
             {offersPickup && offersDelivery && (
@@ -648,26 +679,22 @@ export default function CheckoutPage() {
 
             {/* 1. Where: the delivery address, or the kitchen to collect from */}
             {isPickup ? (
-              <div className="bg-surface rounded-2xl p-4 sm:p-6 border border-line space-y-3" data-testid="pickup-card">
-                <div className="flex items-center gap-2.5">
-                  <div>
-                    <h2 className="text-base font-semibold text-ink">{t('pickupHeading')}</h2>
-                    <p className="text-xs text-muted">{t('pickupHint')}</p>
-                  </div>
+              <section className={section} data-testid="pickup-card">
+                <div>
+                  <h2 className={sectionTitle}>{t('pickupHeading')}</h2>
+                  <p className="text-sm text-muted">{t('pickupHint')}</p>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-raised">
-                  <p className="text-[15px] font-semibold text-ink">{sellerTitle}</p>
-                  <p className="text-xs text-muted">
+                <div>
+                  <p className="text-base font-semibold text-ink">{sellerTitle}</p>
+                  <p className="text-sm text-muted">
                     {[kitchen?.pickupAddress, kitchenArea].filter(Boolean).join(', ') || t('pickupAddressLater')}
                   </p>
                 </div>
-              </div>
+              </section>
             ) : (
-            <div className="bg-surface rounded-2xl p-4 sm:p-6 border border-line space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div className="flex items-center gap-2.5 flex-1 min-w-[13rem]">
-                  <h2 className="min-w-0 text-base font-semibold text-ink">{t('addressHeading')}</h2>
-                </div>
+            <section className={section}>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <h2 className={sectionTitle}>{t('addressHeading')}</h2>
                 {addresses.length > 0 && (
                   <Link
                     href={ADD_ADDRESS_HREF}
@@ -680,7 +707,7 @@ export default function CheckoutPage() {
               </div>
 
               {notDeliverable && (
-                <div role="status" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 space-y-2" data-testid="not-deliverable">
+                <div role="status" className="p-3 rounded-xl bg-red-50 text-sm text-red-700 space-y-2" data-testid="not-deliverable">
                   <p className="font-semibold">{t('notDeliverableTitle')}</p>
                   {deliveryEstimate?.reason && <p>{deliveryEstimate.reason}</p>}
                   {offersPickup && (
@@ -692,56 +719,43 @@ export default function CheckoutPage() {
               )}
 
               {addresses.length === 0 ? (
-                <div className="text-center py-6 px-4 bg-raised rounded-2xl border border-dashed border-line">
-                  <MapPin className="w-8 h-8 text-line-strong mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-ink mb-1">{t('noAddress')}</p>
-                  <p className="text-xs text-muted mb-3">{t('noAddressHint')}</p>
-                  <Link href={ADD_ADDRESS_HREF}>
-                    <Button className="min-h-11 rounded-xl">
-                      <Plus className="w-4 h-4" />
-                      {t('addAddress')}
-                    </Button>
+                <div>
+                  <p className="text-base font-semibold text-ink">{t('noAddress')}</p>
+                  <p className="text-sm text-muted mb-3">{t('noAddressHint')}</p>
+                  <Link href={ADD_ADDRESS_HREF} className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-on-brand hover:bg-brand-500">
+                    <Plus className="w-4 h-4" aria-hidden />
+                    {t('addAddress')}
                   </Link>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-line">
                   {addresses.map((address) => {
-                    const isSelected = selectedAddress === address.id;
                     return (
-                      <label
-                        key={address.id}
-                        className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                            : 'border-line hover:border-line-strong bg-surface'
-                        }`}
-                      >
+                      <label key={address.id} className="flex items-start gap-3 py-3 cursor-pointer">
                         <input
                           type="radio"
                           name="deliveryAddress"
                           value={address.id}
-                          checked={isSelected}
+                          checked={selectedAddress === address.id}
                           onChange={(e) => setSelectedAddress(e.target.value)}
-                          className="mt-1 accent-brand w-4 h-4 cursor-pointer"
+                          className="mt-0.5 accent-brand size-5 shrink-0 cursor-pointer"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-[15px] font-semibold text-ink">{address.label || t('addressHome')}</span>
+                          <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                            <span className="text-base font-semibold text-ink">{address.label || t('addressHome')}</span>
                             {address.isDefault && (
                               <span className="text-xs text-muted">
                                 {t('addressDefault')}
                               </span>
                             )}
                             {!address.coordinates && (
-                              <Link href={`/profile/addresses?edit=${address.id}&next=${encodeURIComponent('/checkout')}`} className="px-2 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-soft-ink border border-accent/50" data-testid="address-no-pin">
+                              <Link href={`/profile/addresses?edit=${address.id}&next=${encodeURIComponent('/checkout')}`} className="px-2 py-0.5 rounded-full text-xs font-medium bg-accent-soft text-accent-soft-ink" data-testid="address-no-pin">
                                 {t('addressNoPin')}
                               </Link>
                             )}
                           </div>
-                          <p dir="auto" className="text-xs text-muted leading-relaxed truncate">
-                            {address.addressLine1}
-                            {address.area ? `, ${address.area}` : ''}
-                            {address.city ? `, ${address.city}` : ''}
+                          <p className="text-sm text-muted leading-relaxed">
+                            <bdi>{[address.addressLine1, address.area, address.city].filter(Boolean).join(', ')}</bdi>
                           </p>
                         </div>
                       </label>
@@ -749,14 +763,12 @@ export default function CheckoutPage() {
                   })}
                 </div>
               )}
-            </div>
+            </section>
             )}
 
             {/* 2. When */}
-            <div className="bg-surface rounded-2xl p-4 sm:p-6 border border-line space-y-4">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-semibold text-ink">{t(isPickup ? 'pickupSlotHeading' : 'slotHeading')}</h2>
-              </div>
+            <section className={section}>
+              <h2 className={sectionTitle}>{t(isPickup ? 'pickupSlotHeading' : 'slotHeading')}</h2>
 
               {kitchenDays === null ? (
                 <div className="space-y-2" aria-hidden>
@@ -814,7 +826,7 @@ export default function CheckoutPage() {
 
               {!isPickup && (
               <div>
-                <label htmlFor="rider-instructions" className="text-xs font-semibold text-muted block mb-1.5">
+                <label htmlFor="rider-instructions" className="text-sm font-semibold text-ink block mb-1.5">
                   {t('riderInstructions')}
                 </label>
                 <input
@@ -823,239 +835,80 @@ export default function CheckoutPage() {
                   value={deliveryInstructions}
                   onChange={(e) => setDeliveryInstructions(e.target.value)}
                   placeholder={t('riderPlaceholder')}
-                  className="w-full h-11 px-3 text-sm text-ink placeholder:text-muted border border-line-strong rounded-xl bg-surface outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
+                  className="w-full h-11 px-3 text-base sm:text-sm text-ink placeholder:text-muted border border-line-strong rounded-xl bg-surface outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand"
                 />
               </div>
               )}
-            </div>
+            </section>
 
             {/* 3. Payment Method */}
-            <div className="bg-surface rounded-2xl p-4 sm:p-6 border border-line space-y-4">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-semibold text-ink">{t('paymentHeading')}</h2>
-              </div>
-
-              <div className="space-y-3">
-                {cashUnavailable && (
-                  <p role="status" className="p-3 rounded-xl bg-accent-soft border border-accent/50 text-xs font-semibold text-accent-soft-ink" data-testid="cash-unavailable">
-                    {t('cashUnavailable')}
-                  </p>
-                )}
-                {/* Method 1: Cash on Delivery */}
+            <section className={section}>
+              <h2 className={sectionTitle}>{t('paymentHeading')}</h2>
+              {cashUnavailable && (
+                <p role="status" className="p-3 rounded-xl bg-accent-soft text-sm font-medium text-accent-soft-ink" data-testid="cash-unavailable">
+                  {t('cashUnavailable')}
+                </p>
+              )}
+              <div className="divide-y divide-line">
                 {!cashUnavailable && (
-                <label
-                  className={`block p-4 rounded-2xl border cursor-pointer transition-colors ${
-                    paymentMethod === 'cod'
-                      ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                      : 'border-line hover:border-line-strong bg-surface'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cod"
-                      checked={paymentMethod === 'cod'}
-                      onChange={() => setPaymentMethod('cod')}
-                      className="accent-brand w-4 h-4 cursor-pointer"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-semibold text-ink">{t('codTitle')}</span>
-                        <span className="text-xs text-muted">{t('recommended')}</span>
-                      </div>
-                      <p className="text-xs text-muted">{t(isPickup ? 'codHintPickup' : 'codHint')}</p>
-                    </div>
-                  </div>
-                  {paymentMethod === 'cod' && phoneVerified === false && (
-                    <p role="status" className="mt-3 ms-7 pt-2.5 border-t border-line text-xs font-semibold text-accent-soft-ink" data-testid="cash-needs-phone">
-                      {t('phoneNeededForCash')}{' '}
-                      <Link href="/profile" className="underline">{t('verifyPhoneLink')}</Link>
-                    </p>
-                  )}
-                  {paymentMethod === 'cod' && phoneVerified !== false && (
-                    <div className="mt-3 ms-7 pt-2.5 border-t border-line text-xs text-muted flex items-center gap-2">
-                      <ShieldCheck className="w-3.5 h-3.5 text-brand-soft-ink shrink-0" />
-                      <span>{t('codNote')}</span>
-                    </div>
-                  )}
-                </label>
-                )}
-
-                {/* Online: card / JazzCash / EasyPaisa through Safepay */}
-                {onlineAvailable && (
-                  <label
-                    className={`block p-4 rounded-2xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'safepay'
-                        ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                        : 'border-line hover:border-line-strong bg-surface'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="safepay"
-                        checked={paymentMethod === 'safepay'}
-                        onChange={() => setPaymentMethod('safepay')}
-                        className="accent-brand w-4 h-4 cursor-pointer"
-                      />
-                      <div className="flex-1">
-                        <span className="text-[15px] font-semibold text-ink">{t('onlineTitle')}</span>
-                        <p className="text-xs text-muted">{t('onlineHint')}</p>
-                      </div>
-                    </div>
-                    {paymentMethod === 'safepay' && (
-                      <div className="mt-3 ms-7 pt-2.5 border-t border-line text-xs text-muted flex items-center gap-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-brand-soft-ink shrink-0" />
-                        <span>{t('onlineNote')}</span>
-                      </div>
-                    )}
-                  </label>
-                )}
-
-                {/* Nuray Wallet */}
-                {walletBalance !== null && (
-                  <label
-                    className={`block p-4 rounded-2xl border transition-colors ${
-                      walletBalance < totalPayable
-                        ? 'border-line bg-raised cursor-not-allowed opacity-70'
-                        : paymentMethod === 'wallet'
-                        ? 'border-brand ring-1 ring-brand bg-brand-soft/40 cursor-pointer'
-                        : 'border-line hover:border-line-strong bg-surface cursor-pointer'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="wallet"
-                        disabled={walletBalance < totalPayable}
-                        checked={paymentMethod === 'wallet'}
-                        onChange={() => setPaymentMethod('wallet')}
-                        className="accent-brand w-4 h-4 cursor-pointer disabled:cursor-not-allowed"
-                      />
-                      <div className="flex-1">
-                        <span className="text-[15px] font-semibold text-ink">{t('walletTitle')}</span>
-                        <p className="text-xs text-muted">
-                          {t('walletBalance', { amount: formatPrice(walletBalance) })}
-                          {walletBalance < totalPayable && (
-                            <>
-                              {t('walletNotEnough')}
-                              <Link href="/wallet" className="underline font-semibold inline-block py-3 -my-3 px-1">
-                                {t('topUp')}
-                              </Link>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  </label>
-                )}
-
-                {/* Method 2: Bank Transfer / Raast (IBFT) */}
-                {takesTransfer('bank') && (
-                <label
-                  className={`block p-4 rounded-2xl border cursor-pointer transition-colors ${
-                    paymentMethod === 'bank'
-                      ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                      : 'border-line hover:border-line-strong bg-surface'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="bank"
-                      checked={paymentMethod === 'bank'}
-                      onChange={() => setPaymentMethod('bank')}
-                      className="accent-brand w-4 h-4 cursor-pointer"
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-semibold text-ink">{t('bankTitle')}</span>
-                        <span className="text-xs text-muted">
-                          {t('directToChef')}
+                  <PaymentOption
+                    {...option('cod')}
+                    title={t('codTitle')}
+                    tag={t('recommended')}
+                    hint={t(isPickup ? 'codHintPickup' : 'codHint')}
+                    note={
+                      phoneVerified === false ? (
+                        <span role="status" className="font-semibold text-accent-soft-ink" data-testid="cash-needs-phone">
+                          {t('phoneNeededForCash')}{' '}
+                          <Link href="/profile" className="underline">{t('verifyPhoneLink')}</Link>
                         </span>
-                      </div>
-                      <p className="text-xs text-muted">{t('bankHint')}</p>
-                    </div>
-                  </div>
-
-                  {paymentMethod === 'bank' && (
-                    <p className="mt-3.5 ms-7 pt-3.5 border-t border-line text-xs text-muted">{t('payAfterAccept')}</p>
-                  )}
-                </label>
+                      ) : (
+                        t('codNote')
+                      )
+                    }
+                  />
                 )}
-
-                {/* Method 3: JazzCash Direct Transfer */}
+                {onlineAvailable && (
+                  <PaymentOption {...option('safepay')} title={t('onlineTitle')} hint={t('onlineHint')} note={t('onlineNote')} />
+                )}
+                {walletBalance !== null && (
+                  <PaymentOption
+                    {...option('wallet')}
+                    title={t('walletTitle')}
+                    disabled={walletBalance < totalPayable}
+                    hint={
+                      <>
+                        {t('walletBalance', { amount: formatPrice(walletBalance) })}
+                        {walletBalance < totalPayable && (
+                          <>
+                            {t('walletNotEnough')}
+                            <Link href="/wallet" className="underline font-semibold inline-block py-3 -my-3 px-1">
+                              {t('topUp')}
+                            </Link>
+                          </>
+                        )}
+                      </>
+                    }
+                  />
+                )}
+                {takesTransfer('bank') && (
+                  <PaymentOption {...option('bank')} title={t('bankTitle')} tag={t('directToChef')} hint={t('bankHint')} note={t('payAfterAccept')} />
+                )}
                 {takesTransfer('jazzcash') && (
-                <label
-                  className={`block p-4 rounded-2xl border cursor-pointer transition-colors ${
-                    paymentMethod === 'jazzcash'
-                      ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                      : 'border-line hover:border-line-strong bg-surface'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="jazzcash"
-                      checked={paymentMethod === 'jazzcash'}
-                      onChange={() => setPaymentMethod('jazzcash')}
-                      className="accent-brand w-4 h-4 cursor-pointer"
-                    />
-                    <div className="flex-1">
-                      <span className="text-[15px] font-semibold text-ink">{t('jazzTitle')}</span>
-                      <p className="text-xs text-muted">{t('jazzHint')}</p>
-                    </div>
-                  </div>
-
-                  {paymentMethod === 'jazzcash' && (
-                    <p className="mt-3.5 ms-7 pt-3.5 border-t border-line text-xs text-muted">{t('payAfterAccept')}</p>
-                  )}
-                </label>
+                  <PaymentOption {...option('jazzcash')} title={t('jazzTitle')} hint={t('jazzHint')} note={t('payAfterAccept')} />
                 )}
-
-                {/* Method 4: EasyPaisa Direct Transfer */}
                 {takesTransfer('easypaisa') && (
-                <label
-                  className={`block p-4 rounded-2xl border cursor-pointer transition-colors ${
-                    paymentMethod === 'easypaisa'
-                      ? 'border-brand ring-1 ring-brand bg-brand-soft/40'
-                      : 'border-line hover:border-line-strong bg-surface'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="easypaisa"
-                      checked={paymentMethod === 'easypaisa'}
-                      onChange={() => setPaymentMethod('easypaisa')}
-                      className="accent-brand w-4 h-4 cursor-pointer"
-                    />
-                    <div className="flex-1">
-                      <span className="text-[15px] font-semibold text-ink">{t('easyTitle')}</span>
-                      <p className="text-xs text-muted">{t('easyHint')}</p>
-                    </div>
-                  </div>
-
-                  {paymentMethod === 'easypaisa' && (
-                    <p className="mt-3.5 ms-7 pt-3.5 border-t border-line text-xs text-muted">{t('payAfterAccept')}</p>
-                  )}
-                </label>
+                  <PaymentOption {...option('easypaisa')} title={t('easyTitle')} hint={t('easyHint')} note={t('payAfterAccept')} />
                 )}
               </div>
-            </div>
+            </section>
           </div>
 
           {/* Right Column: Sticky Order Summary & Portions (5 of 12) */}
           <div className="lg:col-span-5">
-            <div className="bg-surface rounded-2xl p-5 sm:p-6 border border-line shadow-[var(--shadow-card)] sticky top-[calc(5rem+var(--safe-top))] space-y-5">
+            <div className="bg-surface rounded-[20px] p-5 sm:p-6 border border-line shadow-[var(--shadow-card)] sticky top-[calc(5rem+var(--safe-top))] space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-line">
-                <h3 className="text-base font-semibold text-ink">{t('orderSummary')}</h3>
+                <h2 className="text-lg font-semibold text-ink">{t('orderSummary')}</h2>
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-semibold text-muted">
                     {t(cart.summary.totalItems === 1 ? 'itemsOne' : 'itemsMany', { count: cart.summary.totalItems })}
@@ -1156,7 +1009,7 @@ export default function CheckoutPage() {
                     dir="ltr"
                     disabled={!!appliedPromo}
                     aria-label={t('voucherPlaceholder')}
-                    className="flex-1 min-w-0 h-11 px-3 text-sm font-medium font-mono uppercase placeholder:font-sans placeholder:normal-case text-ink border border-line rounded-xl outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
+                    className="flex-1 min-w-0 h-11 px-3 text-base sm:text-sm font-medium font-mono uppercase placeholder:font-sans placeholder:normal-case text-ink border border-line rounded-xl outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand bg-surface"
                   />
                   {appliedPromo ? (
                     <Button
@@ -1201,7 +1054,7 @@ export default function CheckoutPage() {
                   )}
                 </div>
                 {appliedPromo && (
-                  <p className="mt-1.5 text-[11px] font-semibold text-brand-soft-ink flex items-center gap-1">
+                  <p className="mt-1.5 text-xs font-semibold text-brand-soft-ink flex items-center gap-1">
                     <Check className="w-3 h-3 stroke-[3]" />
                     <span>
                       {richText(t('voucherAppliedLine'), { code: <strong data-ltr>{appliedPromo.code}</strong>, amount: formatPrice(appliedPromo.discountAmount) })}
